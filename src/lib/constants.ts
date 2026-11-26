@@ -139,16 +139,28 @@ export const NAV_ITEMS: NavItem[] = [
     roles: ['admin', 'manager'],
   },
   {
-    title: 'Finance & Ledger',
-    href: '/finance',
-    icon: 'Building2',
+    title: 'Monthly Ledger',
+    href: '/ledger',
+    icon: 'Scale',
     roles: ['admin', 'manager'],
+  },
+  {
+    title: 'Student Charity',
+    href: '/charity',
+    icon: 'Heart',
+    roles: ['admin', 'manager', 'data_operator'],
   },
   {
     title: 'Expenses',
     href: '/expenses',
     icon: 'TrendingDown',
     roles: ['admin', 'manager', 'data_operator'],
+  },
+  {
+    title: 'Finance Statement',
+    href: '/finance',
+    icon: 'Building2',
+    roles: ['admin', 'manager'],
   },
   {
     title: 'Settings',

@@ -151,18 +151,38 @@ export default function ReportsPage() {
         value,
       }));
 
-      // ── Fee / Financial Analytics ─────────────────────────────────────────
+      // ── Fee / Financial Analytics (Strictly Monthly Based, Not Cumulative) ──
+      const targetMonthLower = monthPart.toLowerCase();
+      const targetYearStr = yearPart;
 
-      const totalRevenue = fees.reduce((s, f) => s + f.paidAmount, 0);
-      const pendingFees  = fees.reduce((s, f) => s + Math.max(0, f.amount - f.paidAmount), 0);
-      const totalBilled  = fees.reduce((s, f) => s + f.amount, 0);
+      const monthlyFees = fees.filter((f) => {
+        // Match explicit month field (e.g. "November 2026")
+        if (f.month) {
+          const mLower = f.month.toLowerCase();
+          return mLower.includes(targetMonthLower) && mLower.includes(targetYearStr);
+        }
+        // Match paidDate or dueDate
+        const dStr = f.paidDate || f.dueDate;
+        if (dStr) {
+          const d = new Date(dStr);
+          if (!isNaN(d.getTime())) {
+            const m = MONTHS[d.getMonth()]?.toLowerCase();
+            return m === targetMonthLower && d.getFullYear().toString() === targetYearStr;
+          }
+        }
+        return false;
+      });
+
+      const totalRevenue = monthlyFees.reduce((s, f) => s + (f.paidAmount || 0), 0);
+      const pendingFees  = monthlyFees.reduce((s, f) => s + Math.max(0, (f.amount || 0) - (f.paidAmount || 0)), 0);
+      const totalBilled  = monthlyFees.reduce((s, f) => s + (f.amount || 0), 0);
       const collectionRate = totalBilled > 0 ? (totalRevenue / totalBilled) * 100 : 0;
 
       const feeStatus = [
-        { name: 'Paid',    value: fees.filter((f) => f.status === 'paid').length },
-        { name: 'Pending', value: fees.filter((f) => f.status === 'pending').length },
-        { name: 'Partial', value: fees.filter((f) => f.status === 'partial').length },
-        { name: 'Overdue', value: fees.filter((f) => f.status === 'overdue').length },
+        { name: 'Paid',    value: monthlyFees.filter((f) => f.status === 'paid').length },
+        { name: 'Pending', value: monthlyFees.filter((f) => f.status === 'pending').length },
+        { name: 'Partial', value: monthlyFees.filter((f) => f.status === 'partial').length },
+        { name: 'Overdue', value: monthlyFees.filter((f) => f.status === 'overdue').length },
       ].filter((s) => s.value > 0);
 
       // Monthly revenue

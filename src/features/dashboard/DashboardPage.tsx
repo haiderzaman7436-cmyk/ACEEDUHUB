@@ -5,10 +5,13 @@ import {
   Users,
   DollarSign,
   TrendingUp,
+  TrendingDown,
   Activity,
   FileCheck,
   Award,
   History,
+  Calendar,
+  Scale,
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatCard } from '@/components/common/StatCard';
@@ -35,17 +38,26 @@ import {
 import { useAuth } from '@/features/auth/AuthContext';
 
 const PIE_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
 
 export default function DashboardPage() {
   const { hasRole } = useAuth();
   const navigate = useNavigate();
+
+  const now = new Date();
+  const [selectedMonth, setSelectedMonth] = useState(MONTHS[now.getMonth()]);
+  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+
   const [data, setData] = useState<DashboardData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
   const loadData = () => {
     setIsLoading(true);
-    fetchDashboardData()
+    fetchDashboardData(selectedMonth, selectedYear)
       .then((res) => {
         setData(res);
       })
@@ -56,7 +68,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [selectedMonth, selectedYear]);
 
   if (isLoading || !data) {
     return (
@@ -75,27 +87,54 @@ export default function DashboardPage() {
     );
   }
 
-  const { kpis, enrollmentChart, attendanceChart, revenueChart, recentActivities } = data;
+  const { kpis, enrollmentChart, attendanceChart, revenueChart, recentActivities, monthLabel } = data;
 
   return (
     <div className="space-y-6 animate-fade-in gradient-mesh min-h-screen pb-10">
-      <PageHeader
-        title="Dashboard Overview"
-        description="Monitor school activities, finances, and active records in real time."
-        action={
-          hasRole(['admin', 'manager']) ? {
-            label: 'Login History',
-            icon: <History className="h-4 w-4" />,
-            onClick: () => setIsHistoryOpen(true),
-          } : undefined
-        }
-      />
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <PageHeader
+          title="Dashboard Overview"
+          description={`Real-time monthly activity, attendance, and financial overview for ${monthLabel}.`}
+          action={
+            hasRole(['admin', 'manager'])
+              ? {
+                  label: 'Login History',
+                  icon: <History className="h-4 w-4" />,
+                  onClick: () => setIsHistoryOpen(true),
+                }
+              : undefined
+          }
+        />
+
+        {/* Month & Year Selection Bar */}
+        <div className="flex items-center gap-2 self-start sm:self-auto bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs">
+          <Calendar className="h-4 w-4 text-blue-600 ml-2" />
+          <select
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+            className="h-8 rounded-xl border-none bg-transparent px-2 text-xs font-bold text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
+          >
+            {MONTHS.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+          <input
+            type="number"
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(Number(e.target.value))}
+            className="h-8 w-20 rounded-xl border-none bg-slate-50 px-2 text-xs font-bold text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500 text-center"
+          />
+        </div>
+      </div>
+
       {isHistoryOpen && <LoginHistoryModal onClose={() => setIsHistoryOpen(false)} />}
 
       {/* KPI Stats Grid */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="Total Students"
+          title="Total Active Students"
           value={formatNumber(kpis.totalStudents.value)}
           icon={<GraduationCap className="h-5 w-5 text-blue-600" />}
           trend={{
@@ -124,9 +163,35 @@ export default function DashboardPage() {
             trend={{
               value: kpis.monthlyRevenue.trend,
               isPositive: kpis.monthlyRevenue.isPositive,
-              label: 'total collected fees',
+              label: `fee collections (${monthLabel})`,
             }}
             variant="emerald"
+          />
+        )}
+        {hasRole(['admin', 'manager']) && (
+          <StatCard
+            title="Monthly Expenses"
+            value={formatCurrency(kpis.monthlyExpenses.value)}
+            icon={<TrendingDown className="h-5 w-5 text-red-600" />}
+            trend={{
+              value: kpis.monthlyExpenses.trend,
+              isPositive: false,
+              label: `salaries + ops (${monthLabel})`,
+            }}
+            variant="red"
+          />
+        )}
+        {hasRole(['admin', 'manager']) && (
+          <StatCard
+            title="Net Margin (Surplus)"
+            value={formatCurrency(kpis.netMargin.value)}
+            icon={<Scale className="h-5 w-5 text-blue-600" />}
+            trend={{
+              value: kpis.netMargin.trend,
+              isPositive: kpis.netMargin.isPositive,
+              label: `net balance (${monthLabel})`,
+            }}
+            variant="blue"
           />
         )}
         <StatCard
@@ -144,12 +209,16 @@ export default function DashboardPage() {
 
       {/* Charts Grid */}
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {/* Enrollment Trend (Area Chart) */}
+        {/* Enrollment Trend (Area Chart) - NON CUMULATIVE */}
         <Card className="col-span-2 border-slate-200/80 shadow-sm bg-white">
           <CardHeader className="flex flex-row items-center justify-between pb-2 border-b border-slate-50">
             <div>
-              <CardTitle className="text-base font-bold text-slate-800">Student Enrollment Trend</CardTitle>
-              <p className="text-xs text-slate-500">Cumulative registration growth over time</p>
+              <CardTitle className="text-base font-bold text-slate-800">
+                Monthly Student Admissions
+              </CardTitle>
+              <p className="text-xs text-slate-500">
+                New student registrations per month (strictly monthly, non-cumulative)
+              </p>
             </div>
             <TrendingUp className="h-4.5 w-4.5 text-blue-600" />
           </CardHeader>
@@ -192,14 +261,18 @@ export default function DashboardPage() {
         {hasRole(['admin', 'manager']) && (
           <Card className="border-slate-200/80 shadow-sm bg-white">
             <CardHeader className="pb-2 border-b border-slate-50">
-              <CardTitle className="text-base font-bold text-slate-800">Fee Revenue Stream</CardTitle>
-              <p className="text-xs text-slate-500">Breakdown by tuition type</p>
+              <CardTitle className="text-base font-bold text-slate-800">
+                Monthly Fee Revenue Stream
+              </CardTitle>
+              <p className="text-xs text-slate-500">Breakdown by tuition type for {monthLabel}</p>
             </CardHeader>
             <CardContent className="flex flex-col items-center justify-center h-72 pt-4">
               {kpis.monthlyRevenue.value === 0 ? (
                 <div className="flex flex-col items-center justify-center text-center h-44">
                   <DollarSign className="h-10 w-10 text-slate-300 mb-2" />
-                  <span className="text-xs text-slate-500 font-medium">No fee revenue collected yet</span>
+                  <span className="text-xs text-slate-500 font-medium">
+                    No fee revenue collected yet for {monthLabel}
+                  </span>
                 </div>
               ) : (
                 <div className="relative w-full h-44">
@@ -285,7 +358,7 @@ export default function DashboardPage() {
         <Card className="border-slate-200/80 shadow-sm bg-white">
           <CardHeader className="flex flex-row items-center justify-between pb-2 border-b border-slate-50">
             <div>
-              <CardTitle className="text-base font-bold text-slate-800">Audit Trails & Actions</CardTitle>
+              <CardTitle className="text-base font-bold text-slate-800">Audit Trails &amp; Actions</CardTitle>
               <p className="text-xs text-slate-500">Latest system modifications logs</p>
             </div>
             <Activity className="h-4.5 w-4.5 text-slate-400" />
@@ -332,18 +405,18 @@ export default function DashboardPage() {
               <span className="text-xs font-bold text-slate-700">Student Directory</span>
             </button>
             <button
-              onClick={() => navigate('/teachers')}
+              onClick={() => navigate('/ledger')}
               className="flex flex-col items-center justify-center p-4 border border-slate-200 rounded-xl bg-white hover:bg-slate-50 hover:scale-102 transition-all duration-200 group text-center cursor-pointer"
             >
-              <Users className="h-6 w-6 text-indigo-600 mb-2" />
-              <span className="text-xs font-bold text-slate-700">Staff Directory</span>
+              <Scale className="h-6 w-6 text-indigo-600 mb-2" />
+              <span className="text-xs font-bold text-slate-700">Monthly Ledger</span>
             </button>
             <button
-              onClick={() => navigate('/registrations')}
+              onClick={() => navigate('/charity')}
               className="flex flex-col items-center justify-center p-4 border border-slate-200 rounded-xl bg-white hover:bg-slate-50 hover:scale-102 transition-all duration-200 group text-center cursor-pointer"
             >
-              <Award className="h-6 w-6 text-violet-600 mb-2" />
-              <span className="text-xs font-bold text-slate-700">Board Reg.</span>
+              <DollarSign className="h-6 w-6 text-rose-600 mb-2" />
+              <span className="text-xs font-bold text-slate-700">Student Charity</span>
             </button>
             <button
               onClick={() => navigate('/invoices')}

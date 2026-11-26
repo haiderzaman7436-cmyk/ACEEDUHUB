@@ -14,6 +14,7 @@ import {
   ChevronLeft, ChevronRight, School, BookText, ClipboardCheck,
   FileText, Pencil, Shirt, BookCopy, Building2, UserCog,
   Calendar, ScrollText, LogOut, X, Shield, TrendingDown,
+  Scale, Heart,
 } from 'lucide-react';
 
 // Icon map
@@ -22,6 +23,7 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   Receipt, Package, UserPlus, BarChart3, Settings, School,
   BookText, ClipboardCheck, FileText, Pencil, Shirt, BookCopy,
   Building2, UserCog, Calendar, ScrollText, TrendingDown,
+  Scale, Heart,
 };
 
 interface SidebarProps {

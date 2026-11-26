@@ -23,6 +23,8 @@ const RegistrationsPage = lazy(() => import('@/features/registrations/Registrati
 const ExamsPage = lazy(() => import('@/features/exams/ExamsPage'));
 const ReportsPage = lazy(() => import('@/features/reports/ReportsPage'));
 const FinancePage = lazy(() => import('@/features/finance/FinancePage'));
+const LedgerPage = lazy(() => import('@/features/ledger/LedgerPage'));
+const CharityPage = lazy(() => import('@/features/charity/CharityPage'));
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'));
 const ExpensesPage = lazy(() => import('@/features/expenses/ExpensesPage'));
 
@@ -211,6 +213,26 @@ export const router = createBrowserRouter([
           <ProtectedRoute allowedRoles={['admin', 'manager']}>
             <Suspense fallback={<Loader />}>
               <FinancePage />
+            </Suspense>
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'ledger',
+        element: (
+          <ProtectedRoute allowedRoles={['admin', 'manager']}>
+            <Suspense fallback={<Loader />}>
+              <LedgerPage />
+            </Suspense>
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'charity',
+        element: (
+          <ProtectedRoute allowedRoles={['admin', 'manager', 'data_operator']}>
+            <Suspense fallback={<Loader />}>
+              <CharityPage />
             </Suspense>
           </ProtectedRoute>
         ),

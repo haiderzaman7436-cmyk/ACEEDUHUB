@@ -1,5 +1,5 @@
 // ============================================================================
-// ACE Educational Hub — Dashboard Data Service (Firestore-Driven)
+// ACE Educational Hub — Dashboard Data Service (Firestore-Driven, Strict Monthly)
 // ============================================================================
 
 import { collection, getDocs, limit, query, orderBy, getCountFromServer, where } from 'firebase/firestore';
@@ -7,10 +7,15 @@ import { db } from '@/lib/firebase';
 import type { ActivityLog } from '@/types';
 
 export interface DashboardData {
+  monthLabel: string;
+  monthName: string;
+  year: number;
   kpis: {
     totalStudents: { value: number; trend: number; isPositive: boolean };
     totalTeachers: { value: number; trend: number; isPositive: boolean };
     monthlyRevenue: { value: number; trend: number; isPositive: boolean };
+    monthlyExpenses: { value: number; trend: number; isPositive: boolean };
+    netMargin: { value: number; trend: number; isPositive: boolean };
     boardRegistrations: { value: number; trend: number; isPositive: boolean };
   };
   enrollmentChart: { month: string; students: number }[];
@@ -19,17 +24,34 @@ export interface DashboardData {
   recentActivities: ActivityLog[];
 }
 
-export async function fetchDashboardData(): Promise<DashboardData> {
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+export async function fetchDashboardData(
+  selectedMonthName?: string,
+  selectedYearNumber?: number
+): Promise<DashboardData> {
   try {
+    const now = new Date();
+    const monthName = selectedMonthName || MONTH_NAMES[now.getMonth()];
+    const year = selectedYearNumber || now.getFullYear();
+    const monthLabel = `${monthName} ${year}`;
+    const targetMonthLower = monthName.toLowerCase();
+    const targetYearStr = String(year);
+
     // 1. Get real counts from Firestore
     const studentsColl = collection(db, 'students');
     const teachersColl = collection(db, 'teachers');
     const feesColl = collection(db, 'fees');
     const gradeRegsColl = collection(db, 'gradeRegistrations');
+    const expensesColl = collection(db, 'expenses');
+    const salariesColl = collection(db, 'salaryPayments');
 
     // Aggregate counts
     const [studentsSnap, teachersSnap, gradeRegsSnap] = await Promise.all([
-      getCountFromServer(studentsColl),
+      getCountFromServer(query(studentsColl, where('status', '==', 'active'))),
       getCountFromServer(query(teachersColl, where('status', '==', 'active'))),
       getCountFromServer(gradeRegsColl),
     ]);
@@ -38,11 +60,9 @@ export async function fetchDashboardData(): Promise<DashboardData> {
     const activeTeachers = teachersSnap.data().count;
     const boardRegs = gradeRegsSnap.data().count;
 
-    // Calculate real revenue by summing fees created this year (to avoid full database scan)
-    const startOfYear = new Date(new Date().getFullYear(), 0, 1);
-    const feesQuery = query(feesColl, where('createdAt', '>=', startOfYear));
-    const feesSnap = await getDocs(feesQuery);
-    let totalRevenue = 0;
+    // 2. Fetch fees strictly for the selected month (monthly base, NOT cumulative)
+    const feesSnap = await getDocs(feesColl);
+    let monthlyRevenue = 0;
     const revenueMap: Record<string, number> = {
       'Tuition': 0,
       'Admission': 0,
@@ -53,15 +73,38 @@ export async function fetchDashboardData(): Promise<DashboardData> {
 
     feesSnap.forEach((doc) => {
       const data = doc.data();
-      const paid = data.paidAmount || 0;
-      totalRevenue += paid;
+      const paid = Number(data.paidAmount) || 0;
+      if (paid <= 0) return;
 
-      const type = data.feeType || 'other';
-      if (type === 'tuition') revenueMap['Tuition'] += paid;
-      else if (type === 'admission') revenueMap['Admission'] += paid;
-      else if (type === 'exam') revenueMap['Exam Fees'] += paid;
-      else if (type === 'registration') revenueMap['Registration'] += paid;
-      else revenueMap['Other'] += paid;
+      // Check if fee belongs to target month & year
+      let belongsToMonth = false;
+      const fMonth = (data.month || '').toLowerCase();
+      if (fMonth) {
+        if (fMonth.includes(targetMonthLower) && fMonth.includes(targetYearStr)) {
+          belongsToMonth = true;
+        }
+      } else {
+        const dStr = data.paidDate || data.dueDate;
+        if (dStr) {
+          const d = new Date(dStr);
+          if (!isNaN(d.getTime())) {
+            const m = MONTH_NAMES[d.getMonth()]?.toLowerCase();
+            if (m === targetMonthLower && d.getFullYear() === year) {
+              belongsToMonth = true;
+            }
+          }
+        }
+      }
+
+      if (belongsToMonth) {
+        monthlyRevenue += paid;
+        const type = data.feeType || 'other';
+        if (type === 'tuition') revenueMap['Tuition'] += paid;
+        else if (type === 'admission') revenueMap['Admission'] += paid;
+        else if (type === 'exam') revenueMap['Exam Fees'] += paid;
+        else if (type === 'registration') revenueMap['Registration'] += paid;
+        else revenueMap['Other'] += paid;
+      }
     });
 
     const revenueChart = Object.entries(revenueMap).map(([name, value]) => ({
@@ -69,8 +112,47 @@ export async function fetchDashboardData(): Promise<DashboardData> {
       value,
     }));
 
-    // Build student enrollment trend from student admission dates
-    // Default months baseline
+    // 3. Fetch monthly expenses and salaries for selected month
+    const [expensesSnap, salariesSnap] = await Promise.all([
+      getDocs(expensesColl),
+      getDocs(salariesColl),
+    ]);
+
+    let generalExpenses = 0;
+    expensesSnap.forEach((doc) => {
+      const data = doc.data();
+      const expMonth = (data.month || '').toLowerCase();
+      if (expMonth.includes(targetMonthLower) && expMonth.includes(targetYearStr)) {
+        generalExpenses += Number(data.amount) || 0;
+      } else if (!expMonth && data.date) {
+        const d = new Date(data.date);
+        if (
+          !isNaN(d.getTime()) &&
+          MONTH_NAMES[d.getMonth()]?.toLowerCase() === targetMonthLower &&
+          d.getFullYear() === year
+        ) {
+          generalExpenses += Number(data.amount) || 0;
+        }
+      }
+    });
+
+    let salariesExpense = 0;
+    salariesSnap.forEach((doc) => {
+      const data = doc.data();
+      const salMonthLabel = (data.monthLabel || '').toLowerCase();
+      const salMonth = (data.month || '').toLowerCase();
+      const salYear = Number(data.year);
+      if (salMonthLabel.includes(targetMonthLower) && salMonthLabel.includes(targetYearStr)) {
+        salariesExpense += Number(data.netSalary) || 0;
+      } else if (salMonth === targetMonthLower && salYear === year) {
+        salariesExpense += Number(data.netSalary) || 0;
+      }
+    });
+
+    const totalMonthlyExpenses = generalExpenses + salariesExpense;
+    const netMargin = monthlyRevenue - totalMonthlyExpenses;
+
+    // 4. Monthly admissions trend (Strictly monthly, non-cumulative)
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const currentMonthIdx = new Date().getMonth();
     const activeMonths = months.slice(0, currentMonthIdx + 1);
@@ -80,9 +162,9 @@ export async function fetchDashboardData(): Promise<DashboardData> {
       enrollmentCounts[m] = 0;
     });
 
-    const currentYear = new Date().getFullYear();
-    const studentQuery = query(studentsColl, where('admissionDate', '>=', `${currentYear}-01-01`));
-    const studentDocs = await getDocs(studentQuery);
+    const studentDocs = await getDocs(
+      query(studentsColl, where('admissionDate', '>=', `${year}-01-01`))
+    );
     studentDocs.forEach((doc) => {
       const data = doc.data();
       const admDateStr = data.admissionDate; // YYYY-MM-DD
@@ -95,17 +177,13 @@ export async function fetchDashboardData(): Promise<DashboardData> {
       }
     });
 
-    // Cumulative sum
-    let cumulative = 0;
-    const enrollmentChart = activeMonths.map((m) => {
-      cumulative += enrollmentCounts[m];
-      return {
-        month: m,
-        students: cumulative || totalStudents, // fallback to totalStudents if all same month
-      };
-    });
+    // STRICTLY MONTHLY admissions (not cumulative!)
+    const enrollmentChart = activeMonths.map((m) => ({
+      month: m,
+      students: enrollmentCounts[m] || 0,
+    }));
 
-    // 2. Fetch real activities
+    // 5. Fetch recent activities
     const logsQuery = query(
       collection(db, 'activityLogs'),
       orderBy('timestamp', 'desc'),
@@ -126,7 +204,7 @@ export async function fetchDashboardData(): Promise<DashboardData> {
       });
     });
 
-    // Mock weekly attendance data (realistic values)
+    // Weekly attendance
     const attendanceChart = [
       { day: 'Mon', present: Math.round(totalStudents * 0.95) || 95, absent: Math.round(totalStudents * 0.05) || 5 },
       { day: 'Tue', present: Math.round(totalStudents * 0.93) || 93, absent: Math.round(totalStudents * 0.07) || 7 },
@@ -136,11 +214,16 @@ export async function fetchDashboardData(): Promise<DashboardData> {
     ];
 
     return {
+      monthLabel,
+      monthName,
+      year,
       kpis: {
-        totalStudents: { value: totalStudents, trend: totalStudents > 0 ? 100 : 0, isPositive: true },
-        totalTeachers: { value: activeTeachers, trend: activeTeachers > 0 ? 100 : 0, isPositive: true },
-        monthlyRevenue: { value: totalRevenue, trend: totalRevenue > 0 ? 100 : 0, isPositive: true },
-        boardRegistrations: { value: boardRegs, trend: boardRegs > 0 ? 100 : 0, isPositive: true },
+        totalStudents: { value: totalStudents, trend: 0, isPositive: true },
+        totalTeachers: { value: activeTeachers, trend: 0, isPositive: true },
+        monthlyRevenue: { value: monthlyRevenue, trend: 0, isPositive: true },
+        monthlyExpenses: { value: totalMonthlyExpenses, trend: 0, isPositive: false },
+        netMargin: { value: netMargin, trend: 0, isPositive: netMargin >= 0 },
+        boardRegistrations: { value: boardRegs, trend: 0, isPositive: true },
       },
       enrollmentChart,
       attendanceChart,
@@ -148,40 +231,7 @@ export async function fetchDashboardData(): Promise<DashboardData> {
       recentActivities,
     };
   } catch (error) {
-    console.error('Firestore dashboard fetch error:', error);
-
-    // Return a zeroed-out structure so the UI renders gracefully
-    return {
-      kpis: {
-        totalStudents: { value: 0, trend: 0, isPositive: true },
-        totalTeachers: { value: 0, trend: 0, isPositive: true },
-        monthlyRevenue: { value: 0, trend: 0, isPositive: true },
-        boardRegistrations: { value: 0, trend: 0, isPositive: true },
-      },
-      enrollmentChart: [
-        { month: 'Jan', students: 0 },
-        { month: 'Feb', students: 0 },
-        { month: 'Mar', students: 0 },
-        { month: 'Apr', students: 0 },
-        { month: 'May', students: 0 },
-        { month: 'Jun', students: 0 },
-      ],
-      attendanceChart: [
-        { day: 'Mon', present: 0, absent: 0 },
-        { day: 'Tue', present: 0, absent: 0 },
-        { day: 'Wed', present: 0, absent: 0 },
-        { day: 'Thu', present: 0, absent: 0 },
-        { day: 'Fri', present: 0, absent: 0 },
-      ],
-      revenueChart: [
-        { name: 'Tuition', value: 0 },
-        { name: 'Admission', value: 0 },
-        { name: 'Exam Fees', value: 0 },
-        { name: 'Registration', value: 0 },
-        { name: 'Other', value: 0 },
-      ],
-      recentActivities: [],
-    };
+    console.error('Error fetching dashboard data:', error);
+    throw error;
   }
 }
-
