@@ -17,7 +17,6 @@ import {
 import { db } from '@/lib/firebase';
 import { getInvoicesByMonth, getFeesByMonth } from '@/features/fees/feeService';
 import { getExpensesByMonth } from '@/features/expenses/expenseService';
-import { getSalaryPayments } from '@/features/teachers/salaryService';
 import type { Invoice, Expense, SalaryPayment } from '@/types';
 
 export type PartnerShareType = 'partner_55' | 'partner_45';
@@ -200,44 +199,13 @@ export async function fetchMonthlyLedger(monthLabel: string): Promise<MonthlyLed
   const allIncomeItems = [...rawInvoices, ...standaloneFeesAsInvoices];
   const totalIncome = allIncomeItems.reduce((sum, inv) => sum + (Number(inv.paidAmount) || 0), 0);
 
-  // 2. Fetch General Operating Expenses for this month (ONLY from Expenses page)
+  // 2. Fetch Monthly Operating Expenses for this month (ONLY from Expenses page, salaries are already included there)
   const expenses = await getExpensesByMonth(monthLabel);
   const generalExpensesTotal = expenses.reduce((sum, exp) => sum + (Number(exp.amount) || 0), 0);
 
-  // 3. Fetch Staff Salaries for this month (Tracked and counted SEPARATELY)
-  const allSalaries = await getSalaryPayments();
-  const lowerMonth = monthName.toLowerCase();
-  const monthlySalaries = allSalaries.filter((sal) => {
-    // Match monthLabel or month + year
-    if (sal.monthLabel && sal.monthLabel.trim().toLowerCase() === monthLabel.trim().toLowerCase()) {
-      return true;
-    }
-    const salMonth = (sal.month || '').trim().toLowerCase();
-    const salYear = Number(sal.year);
-    if (salMonth === lowerMonth && salYear === year) return true;
-    // Fallback: paidAt date
-    if (sal.paidAt) {
-      const d = new Date(sal.paidAt);
-      if (!isNaN(d.getTime()) && d.getFullYear() === year && d.getMonth() === getMonthIndex(monthName)) {
-        return true;
-      }
-    }
-    // Fallback: createdAt date
-    if (sal.createdAt) {
-      const d = new Date(sal.createdAt);
-      if (!isNaN(d.getTime()) && d.getFullYear() === year && d.getMonth() === getMonthIndex(monthName)) {
-        return true;
-      }
-    }
-    return false;
-  });
-
-  const salariesTotal = monthlySalaries.reduce((sum, sal) => sum + (Number(sal.netSalary) || 0), 0);
-
-  // 4. Monthly Expenses is strictly from the Expenses Page (as user requested).
-  // Net remaining subtracts both operating expenses and staff salary disbursements.
+  // Monthly Expenses is strictly from the Expenses Page (as user requested: salaries are already added in Expenses)
   const totalExpenses = generalExpensesTotal;
-  const netRemaining = totalIncome - (generalExpensesTotal + salariesTotal);
+  const netRemaining = totalIncome - totalExpenses;
   const isSurplus = netRemaining > 0;
 
   // 6. Entitled Shares (55% and 45%)
@@ -269,9 +237,9 @@ export async function fetchMonthlyLedger(monthLabel: string): Promise<MonthlyLed
     totalIncome,
     invoicesCount: allIncomeItems.length,
     invoices: allIncomeItems,
-    salariesTotal,
-    salariesCount: monthlySalaries.length,
-    salaries: monthlySalaries,
+    salariesTotal: 0,
+    salariesCount: 0,
+    salaries: [],
     generalExpensesTotal,
     expensesCount: expenses.length,
     expenses,
@@ -286,12 +254,4 @@ export async function fetchMonthlyLedger(monthLabel: string): Promise<MonthlyLed
     share45Remaining,
     payouts,
   };
-}
-
-function getMonthIndex(name: string): number {
-  const MONTHS = [
-    'january', 'february', 'march', 'april', 'may', 'june',
-    'july', 'august', 'september', 'october', 'november', 'december',
-  ];
-  return MONTHS.indexOf(name.toLowerCase());
 }

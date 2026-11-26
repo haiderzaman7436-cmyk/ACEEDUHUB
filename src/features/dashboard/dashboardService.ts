@@ -47,7 +47,6 @@ export async function fetchDashboardData(
     const feesColl = collection(db, 'fees');
     const gradeRegsColl = collection(db, 'gradeRegistrations');
     const expensesColl = collection(db, 'expenses');
-    const salariesColl = collection(db, 'salaryPayments');
 
     // Aggregate counts
     const [studentsSnap, teachersSnap, gradeRegsSnap] = await Promise.all([
@@ -112,11 +111,8 @@ export async function fetchDashboardData(
       value,
     }));
 
-    // 3. Fetch monthly expenses and salaries for selected month
-    const [expensesSnap, salariesSnap] = await Promise.all([
-      getDocs(expensesColl),
-      getDocs(salariesColl),
-    ]);
+    // 3. Fetch monthly expenses for selected month (salaries are already included in expenses)
+    const expensesSnap = await getDocs(expensesColl);
 
     let generalExpenses = 0;
     expensesSnap.forEach((doc) => {
@@ -136,22 +132,8 @@ export async function fetchDashboardData(
       }
     });
 
-    let salariesExpense = 0;
-    salariesSnap.forEach((doc) => {
-      const data = doc.data();
-      const salMonthLabel = (data.monthLabel || '').toLowerCase();
-      const salMonth = (data.month || '').toLowerCase();
-      const salYear = Number(data.year);
-      if (salMonthLabel.includes(targetMonthLower) && salMonthLabel.includes(targetYearStr)) {
-        salariesExpense += Number(data.netSalary) || 0;
-      } else if (salMonth === targetMonthLower && salYear === year) {
-        salariesExpense += Number(data.netSalary) || 0;
-      }
-    });
-
-    // Monthly Expenses strictly from Expenses page (teachers' pay is counted separately)
     const totalMonthlyExpenses = generalExpenses;
-    const netMargin = monthlyRevenue - (generalExpenses + salariesExpense);
+    const netMargin = monthlyRevenue - totalMonthlyExpenses;
 
     // 4. Monthly admissions trend (Strictly monthly, non-cumulative)
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

@@ -10,7 +10,6 @@ import {
   Calendar,
   CreditCard,
   Building2,
-  Users,
   Receipt,
   Trash2,
   Edit2,
@@ -46,7 +45,7 @@ export default function LedgerPage() {
 
   const [data, setData] = useState<MonthlyLedgerData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'payouts' | 'income' | 'salaries' | 'expenses'>('payouts');
+  const [activeTab, setActiveTab] = useState<'payouts' | 'income' | 'expenses'>('payouts');
 
   // Modal states
   const [isPayoutModalOpen, setIsPayoutModalOpen] = useState(false);
@@ -159,8 +158,8 @@ export default function LedgerPage() {
         </CardContent>
       </Card>
 
-      {/* Top 4 KPI Financial Metric Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Top 3 KPI Financial Metric Cards */}
+      <div className="grid gap-4 sm:grid-cols-3">
         {/* Total Income */}
         <Card className="border border-emerald-200/80 shadow-xs bg-gradient-to-br from-emerald-50/40 to-white relative overflow-hidden">
           <CardHeader className="pb-2">
@@ -179,38 +178,20 @@ export default function LedgerPage() {
           </CardContent>
         </Card>
 
-        {/* Monthly Expenses (Strictly from Expenses page) */}
-        <Card className="border border-amber-200/80 shadow-xs bg-gradient-to-br from-amber-50/40 to-white relative overflow-hidden">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-bold text-amber-700 uppercase tracking-wider flex items-center justify-between">
-              <span>Monthly Expenses</span>
-              <Building2 className="h-4 w-4 text-amber-600" />
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-black text-amber-700">
-              {formatCurrency(data?.generalExpensesTotal || 0)}
-            </div>
-            <p className="text-[11px] text-slate-500 mt-1">
-              {data?.expensesCount || 0} expenses recorded in {monthLabel}
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Teacher Salaries (Counted Separately) */}
+        {/* Total Monthly Expenses (Strictly from Expenses page) */}
         <Card className="border border-red-200/80 shadow-xs bg-gradient-to-br from-red-50/40 to-white relative overflow-hidden">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-bold text-red-600 uppercase tracking-wider flex items-center justify-between">
-              <span>Teacher Salaries</span>
-              <Users className="h-4 w-4 text-red-500" />
+              <span>Total Monthly Expenses</span>
+              <Building2 className="h-4 w-4 text-red-500" />
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black text-red-600">
-              {formatCurrency(data?.salariesTotal || 0)}
+              {formatCurrency(data?.totalExpenses || 0)}
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
-              {data?.salariesCount || 0} salary disbursements in {monthLabel}
+              {data?.expensesCount || 0} expenses recorded in {monthLabel}
             </p>
           </CardContent>
         </Card>
@@ -450,18 +431,6 @@ export default function LedgerPage() {
         </button>
 
         <button
-          onClick={() => setActiveTab('salaries')}
-          className={`py-2.5 px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
-            activeTab === 'salaries'
-              ? 'border-red-600 text-red-600'
-              : 'border-transparent text-slate-500 hover:text-slate-700'
-          }`}
-        >
-          <Users className="h-4 w-4" />
-          Teacher Salaries Paid ({data?.salariesCount || 0})
-        </button>
-
-        <button
           onClick={() => setActiveTab('expenses')}
           className={`py-2.5 px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
             activeTab === 'expenses'
@@ -470,7 +439,7 @@ export default function LedgerPage() {
           }`}
         >
           <Building2 className="h-4 w-4" />
-          General Expenses ({data?.expensesCount || 0})
+          Monthly Expenses ({data?.expensesCount || 0})
         </button>
       </div>
 
@@ -620,67 +589,18 @@ export default function LedgerPage() {
         </Card>
       )}
 
-      {/* Tab 3: Salaries */}
-      {activeTab === 'salaries' && (
-        <Card className="border border-slate-200 shadow-sm overflow-hidden bg-white">
-          <CardHeader className="p-4 bg-slate-50/50 border-b border-slate-100">
-            <CardTitle className="text-xs font-bold uppercase tracking-wider text-red-600">
-              Staff Salary Disbursements for {monthLabel} (Total: {formatCurrency(data?.salariesTotal || 0)})
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            {(data?.salaries.length || 0) === 0 ? (
-              <div className="py-10 text-center text-slate-400 text-xs">
-                No salary disbursements recorded for {monthLabel}.
-              </div>
-            ) : (
-              <div className="overflow-x-auto text-xs">
-                <table className="w-full text-left">
-                  <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
-                      <th className="py-3 px-4">Receipt No</th>
-                      <th className="py-3 px-4">Teacher / Staff</th>
-                      <th className="py-3 px-4 text-right">Basic Salary</th>
-                      <th className="py-3 px-4 text-right">Net Disbursed</th>
-                      <th className="py-3 px-4">Method</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {data?.salaries.map((sal) => (
-                      <tr key={sal.id} className="hover:bg-slate-50/50">
-                        <td className="py-3 px-4 font-bold text-red-500">{sal.receiptNumber}</td>
-                        <td className="py-3 px-4 font-semibold text-slate-900">{sal.teacherName}</td>
-                        <td className="py-3 px-4 text-right text-slate-600">
-                          {formatCurrency(sal.basicSalary)}
-                        </td>
-                        <td className="py-3 px-4 text-right font-black text-slate-900">
-                          {formatCurrency(sal.netSalary)}
-                        </td>
-                        <td className="py-3 px-4 text-slate-500 capitalize">
-                          {sal.paymentMethod.replace('_', ' ')}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Tab 4: General Expenses */}
+      {/* Tab 3: Monthly Expenses */}
       {activeTab === 'expenses' && (
         <Card className="border border-slate-200 shadow-sm overflow-hidden bg-white">
           <CardHeader className="p-4 bg-slate-50/50 border-b border-slate-100">
             <CardTitle className="text-xs font-bold uppercase tracking-wider text-amber-700">
-              General Operating Expenses for {monthLabel} (Total: {formatCurrency(data?.generalExpensesTotal || 0)})
+              Monthly Expenses for {monthLabel} (Total: {formatCurrency(data?.totalExpenses || 0)})
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             {(data?.expenses.length || 0) === 0 ? (
               <div className="py-10 text-center text-slate-400 text-xs">
-                No general expenses recorded for {monthLabel}.
+                No expenses recorded for {monthLabel}.
               </div>
             ) : (
               <div className="overflow-x-auto text-xs">
