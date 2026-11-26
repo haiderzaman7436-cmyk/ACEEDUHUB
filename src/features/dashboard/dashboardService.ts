@@ -149,8 +149,9 @@ export async function fetchDashboardData(
       }
     });
 
-    const totalMonthlyExpenses = generalExpenses + salariesExpense;
-    const netMargin = monthlyRevenue - totalMonthlyExpenses;
+    // Monthly Expenses strictly from Expenses page (teachers' pay is counted separately)
+    const totalMonthlyExpenses = generalExpenses;
+    const netMargin = monthlyRevenue - (generalExpenses + salariesExpense);
 
     // 4. Monthly admissions trend (Strictly monthly, non-cumulative)
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

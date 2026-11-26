@@ -15,7 +15,7 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { getInvoicesByMonth } from '@/features/fees/feeService';
+import { getInvoicesByMonth, getFeesByMonth } from '@/features/fees/feeService';
 import { getExpensesByMonth } from '@/features/expenses/expenseService';
 import { getSalaryPayments } from '@/features/teachers/salaryService';
 import type { Invoice, Expense, SalaryPayment } from '@/types';
@@ -146,16 +146,65 @@ export async function fetchMonthlyLedger(monthLabel: string): Promise<MonthlyLed
   const monthName = parts[0] || 'November';
   const year = parseInt(parts[1], 10) || new Date().getFullYear();
 
-  // 1. Fetch Invoices for this month
-  const invoices = await getInvoicesByMonth(monthLabel);
-  // Realized income = sum of paid amounts on invoices belonging to this month
-  const totalIncome = invoices.reduce((sum, inv) => sum + (Number(inv.paidAmount) || 0), 0);
+  // 1. Fetch Invoices and Fees for this month (covers both invoice billing & direct fee collections)
+  const [rawInvoices, rawFees] = await Promise.all([
+    getInvoicesByMonth(monthLabel),
+    getFeesByMonth(monthLabel),
+  ]);
 
-  // 2. Fetch General Expenses for this month
+  // Merge invoices and standalone fees (avoiding duplicates)
+  const invoiceIds = new Set(rawInvoices.map((inv) => inv.id));
+  const invoiceNumbers = new Set(
+    rawInvoices.map((inv) => (inv.invoiceNumber || '').trim().toLowerCase())
+  );
+
+  const standaloneFeesAsInvoices: Invoice[] = [];
+  rawFees.forEach((fee) => {
+    if ((fee.paidAmount || 0) <= 0) return;
+    if (fee.invoiceId && invoiceIds.has(fee.invoiceId)) return;
+    if (fee.receiptNumber && invoiceNumbers.has(fee.receiptNumber.trim().toLowerCase())) return;
+
+    standaloneFeesAsInvoices.push({
+      id: fee.id,
+      invoiceNumber: fee.receiptNumber || 'REC-' + fee.id.slice(-6).toUpperCase(),
+      studentId: fee.studentId,
+      studentName: fee.studentName,
+      className: fee.className,
+      section: fee.section || '',
+      items: [
+        {
+          id: 'item-' + fee.id,
+          description: fee.description || `${(fee.feeType || 'fee').toUpperCase()} Collection`,
+          quantity: 1,
+          unitPrice: fee.amount,
+          total: fee.amount,
+        },
+      ],
+      subtotal: fee.amount,
+      discount: 0,
+      discountType: 'fixed',
+      tax: 0,
+      grandTotal: fee.amount,
+      paidAmount: fee.paidAmount || 0,
+      paymentMethod: fee.paymentMethod || 'cash',
+      status: (fee.status as any) || 'paid',
+      dueDate: fee.dueDate || fee.paidDate || '',
+      paidAt: fee.paidDate ? new Date(fee.paidDate) : undefined,
+      month: fee.month || monthLabel,
+      createdAt: fee.createdAt || new Date(),
+      updatedAt: fee.updatedAt || new Date(),
+      createdBy: fee.collectedBy || 'system',
+    });
+  });
+
+  const allIncomeItems = [...rawInvoices, ...standaloneFeesAsInvoices];
+  const totalIncome = allIncomeItems.reduce((sum, inv) => sum + (Number(inv.paidAmount) || 0), 0);
+
+  // 2. Fetch General Operating Expenses for this month (ONLY from Expenses page)
   const expenses = await getExpensesByMonth(monthLabel);
   const generalExpensesTotal = expenses.reduce((sum, exp) => sum + (Number(exp.amount) || 0), 0);
 
-  // 3. Fetch Staff Salaries for this month
+  // 3. Fetch Staff Salaries for this month (Tracked and counted SEPARATELY)
   const allSalaries = await getSalaryPayments();
   const lowerMonth = monthName.toLowerCase();
   const monthlySalaries = allSalaries.filter((sal) => {
@@ -169,18 +218,26 @@ export async function fetchMonthlyLedger(monthLabel: string): Promise<MonthlyLed
     // Fallback: paidAt date
     if (sal.paidAt) {
       const d = new Date(sal.paidAt);
-      if (d.getFullYear() === year && d.getMonth() === getMonthIndex(monthName)) return true;
+      if (!isNaN(d.getTime()) && d.getFullYear() === year && d.getMonth() === getMonthIndex(monthName)) {
+        return true;
+      }
+    }
+    // Fallback: createdAt date
+    if (sal.createdAt) {
+      const d = new Date(sal.createdAt);
+      if (!isNaN(d.getTime()) && d.getFullYear() === year && d.getMonth() === getMonthIndex(monthName)) {
+        return true;
+      }
     }
     return false;
   });
 
   const salariesTotal = monthlySalaries.reduce((sum, sal) => sum + (Number(sal.netSalary) || 0), 0);
 
-  // 4. Combined Total Expenses
-  const totalExpenses = salariesTotal + generalExpensesTotal;
-
-  // 5. Net Remaining Amount (Surplus / Deficit)
-  const netRemaining = totalIncome - totalExpenses;
+  // 4. Monthly Expenses is strictly from the Expenses Page (as user requested).
+  // Net remaining subtracts both operating expenses and staff salary disbursements.
+  const totalExpenses = generalExpensesTotal;
+  const netRemaining = totalIncome - (generalExpensesTotal + salariesTotal);
   const isSurplus = netRemaining > 0;
 
   // 6. Entitled Shares (55% and 45%)
@@ -188,7 +245,13 @@ export async function fetchMonthlyLedger(monthLabel: string): Promise<MonthlyLed
   const share45Entitled = isSurplus ? Math.round(netRemaining * 0.45) : 0;
 
   // 7. Fetch Payouts (Received amounts logged)
-  const payouts = await getLedgerPayouts(monthLabel);
+  let payouts: LedgerPayout[] = [];
+  try {
+    payouts = await getLedgerPayouts(monthLabel);
+  } catch (err) {
+    console.warn('Could not load ledger payouts:', err);
+  }
+
   const share55Received = payouts
     .filter((p) => p.partner === 'partner_55')
     .reduce((sum, p) => sum + p.amount, 0);
@@ -204,8 +267,8 @@ export async function fetchMonthlyLedger(monthLabel: string): Promise<MonthlyLed
     monthName,
     year,
     totalIncome,
-    invoicesCount: invoices.length,
-    invoices,
+    invoicesCount: allIncomeItems.length,
+    invoices: allIncomeItems,
     salariesTotal,
     salariesCount: monthlySalaries.length,
     salaries: monthlySalaries,

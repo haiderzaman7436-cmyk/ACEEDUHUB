@@ -1060,6 +1060,16 @@ export async function getInvoicesByMonth(monthLabel: string): Promise<Invoice[]>
       }
     }
 
+    // 4. Fallback to paidAt ONLY IF month is absent
+    if (inv.paidAt) {
+      const p = new Date(inv.paidAt);
+      if (!isNaN(p.getTime())) {
+        const pMonth = p.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }).toLowerCase();
+        if (targetMonth && targetYear && pMonth.includes(targetMonth) && pMonth.includes(targetYear)) return true;
+        if (targetMonth && !targetYear && pMonth.includes(targetMonth)) return true;
+      }
+    }
+
     return false;
   });
 }

@@ -2,20 +2,31 @@
 // ACE Educational Hub — Salary Service (Firestore)
 // ============================================================================
 
-import { collection, doc, getDocs, setDoc, updateDoc, deleteDoc, query, orderBy, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { SalaryPayment } from '@/types';
 
+function toDate(val: unknown): Date {
+  if (!val) return new Date();
+  if (val instanceof Date) return val;
+  if (val && typeof (val as Timestamp).toDate === 'function') return (val as Timestamp).toDate();
+  const d = new Date(val as string);
+  return isNaN(d.getTime()) ? new Date() : d;
+}
+
 export async function getSalaryPayments(): Promise<SalaryPayment[]> {
-  const q = query(collection(db, 'salaryPayments'), orderBy('createdAt', 'desc'));
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => ({
-    id: d.id,
-    ...d.data(),
-    paidAt: d.data().paidAt?.toDate() || new Date(),
-    createdAt: d.data().createdAt?.toDate() || new Date(),
-    updatedAt: d.data().updatedAt?.toDate() || new Date(),
-  })) as SalaryPayment[];
+  const snap = await getDocs(collection(db, 'salaryPayments'));
+  const items = snap.docs.map((d) => {
+    const data = d.data();
+    return {
+      id: d.id,
+      ...data,
+      paidAt: toDate(data.paidAt),
+      createdAt: toDate(data.createdAt),
+      updatedAt: toDate(data.updatedAt),
+    };
+  }) as SalaryPayment[];
+  return items.sort((a, b) => (b.createdAt?.getTime?.() || 0) - (a.createdAt?.getTime?.() || 0));
 }
 
 export async function getSalaryPaymentsByTeacher(teacherId: string): Promise<SalaryPayment[]> {

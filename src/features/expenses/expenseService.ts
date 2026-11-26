@@ -5,7 +5,7 @@
 
 import {
   collection, doc, getDocs, setDoc, updateDoc, deleteDoc,
-  query, where, serverTimestamp, Timestamp,
+  serverTimestamp, Timestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Expense } from '@/types';
@@ -40,18 +40,40 @@ export async function getExpenses(): Promise<Expense[]> {
 }
 
 export async function getExpensesByMonth(monthLabel: string): Promise<Expense[]> {
-  const q = query(
-    collection(db, 'expenses'),
-    where('month', '==', monthLabel),
-  );
-  const snap = await getDocs(q);
-  const items = snap.docs.map((d) => ({
-    id: d.id,
-    ...d.data(),
-    createdAt: toDate(d.data().createdAt),
-    updatedAt: toDate(d.data().updatedAt),
-  })) as Expense[];
-  return items.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const all = await getExpenses();
+  const lowerLabel = monthLabel.toLowerCase().trim();
+  const parts = lowerLabel.split(/\s+/);
+  const targetMonth = parts[0] || '';
+  const targetYear = parts[1] || '';
+
+  const MONTHS = [
+    'january', 'february', 'march', 'april', 'may', 'june',
+    'july', 'august', 'september', 'october', 'november', 'december'
+  ];
+
+  return all.filter((exp) => {
+    // 1. Direct match on month field
+    const expMonth = (exp.month || '').toLowerCase().trim();
+    if (expMonth) {
+      if (expMonth === lowerLabel) return true;
+      if (targetMonth && targetYear && expMonth.includes(targetMonth) && expMonth.includes(targetYear)) return true;
+      if (targetMonth && !targetYear && expMonth.includes(targetMonth)) return true;
+    }
+
+    // 2. Fallback to date (YYYY-MM-DD)
+    if (exp.date) {
+      const d = new Date(exp.date);
+      if (!isNaN(d.getTime())) {
+        const mIdx = d.getMonth();
+        const mName = MONTHS[mIdx];
+        const yr = String(d.getFullYear());
+        if (targetMonth && targetYear && mName === targetMonth && yr === targetYear) return true;
+        if (targetMonth && !targetYear && mName === targetMonth) return true;
+      }
+    }
+
+    return false;
+  });
 }
 
 export async function addExpense(
@@ -98,33 +120,60 @@ export async function deleteExpense(id: string): Promise<void> {
 export interface ExpenseSummary {
   totalThisMonth: number;
   totalThisYear: number;
+  totalLifetime: number;
   byCategory: { category: string; total: number }[];
 }
 
-export async function getExpenseSummary(): Promise<ExpenseSummary> {
+export async function getExpenseSummary(targetMonthLabel?: string): Promise<ExpenseSummary> {
   const all = await getExpenses();
   const now = new Date();
-  const thisMonth = getMonthLabel();
-  const thisYear = now.getFullYear();
+  const selectedLabel = (targetMonthLabel || getMonthLabel()).toLowerCase().trim();
+  const parts = selectedLabel.split(/\s+/);
+  const targetMonth = parts[0] || '';
+  const targetYear = parts[1] || String(now.getFullYear());
 
-  const totalThisMonth = all
-    .filter((e) => e.month === thisMonth)
-    .reduce((s, e) => s + (e.amount || 0), 0);
+  const MONTHS = [
+    'january', 'february', 'march', 'april', 'may', 'june',
+    'july', 'august', 'september', 'october', 'november', 'december'
+  ];
+
+  const monthExpenses = all.filter((e) => {
+    const eMonth = (e.month || '').toLowerCase().trim();
+    if (eMonth) {
+      if (eMonth === selectedLabel) return true;
+      if (targetMonth && targetYear && eMonth.includes(targetMonth) && eMonth.includes(targetYear)) return true;
+      if (targetMonth && !targetYear && eMonth.includes(targetMonth)) return true;
+    }
+    if (e.date) {
+      const d = new Date(e.date);
+      if (!isNaN(d.getTime())) {
+        const mIdx = d.getMonth();
+        const mName = MONTHS[mIdx];
+        const yr = String(d.getFullYear());
+        if (targetMonth && targetYear && mName === targetMonth && yr === targetYear) return true;
+        if (targetMonth && !targetYear && mName === targetMonth) return true;
+      }
+    }
+    return false;
+  });
+
+  const totalThisMonth = monthExpenses.reduce((s, e) => s + (e.amount || 0), 0);
+  const totalLifetime = all.reduce((s, e) => s + (e.amount || 0), 0);
 
   const totalThisYear = all
     .filter((e) => {
-      try { return new Date(e.date).getFullYear() === thisYear; } catch { return false; }
+      try { return new Date(e.date).getFullYear() === now.getFullYear(); } catch { return false; }
     })
     .reduce((s, e) => s + (e.amount || 0), 0);
 
-  // Group by category
+  // Group by category for selected month
   const catMap: Record<string, number> = {};
-  all.forEach((e) => {
+  monthExpenses.forEach((e) => {
     catMap[e.category] = (catMap[e.category] || 0) + (e.amount || 0);
   });
   const byCategory = Object.entries(catMap)
     .map(([category, total]) => ({ category, total }))
     .sort((a, b) => b.total - a.total);
 
-  return { totalThisMonth, totalThisYear, byCategory };
+  return { totalThisMonth, totalThisYear, totalLifetime, byCategory };
 }

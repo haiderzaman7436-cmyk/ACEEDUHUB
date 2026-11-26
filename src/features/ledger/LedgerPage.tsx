@@ -6,7 +6,6 @@ import { useEffect, useState } from 'react';
 import {
   Scale,
   TrendingUp,
-  TrendingDown,
   Plus,
   Calendar,
   CreditCard,
@@ -160,8 +159,8 @@ export default function LedgerPage() {
         </CardContent>
       </Card>
 
-      {/* Top 3 KPI Financial Metric Cards */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      {/* Top 4 KPI Financial Metric Cards */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Total Income */}
         <Card className="border border-emerald-200/80 shadow-xs bg-gradient-to-br from-emerald-50/40 to-white relative overflow-hidden">
           <CardHeader className="pb-2">
@@ -175,28 +174,44 @@ export default function LedgerPage() {
               {formatCurrency(data?.totalIncome || 0)}
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
-              Realized from {data?.invoicesCount || 0} fee collections in {monthLabel}
+              Realized from {data?.invoicesCount || 0} collections in {monthLabel}
             </p>
           </CardContent>
         </Card>
 
-        {/* Total Expenses */}
+        {/* Monthly Expenses (Strictly from Expenses page) */}
+        <Card className="border border-amber-200/80 shadow-xs bg-gradient-to-br from-amber-50/40 to-white relative overflow-hidden">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs font-bold text-amber-700 uppercase tracking-wider flex items-center justify-between">
+              <span>Monthly Expenses</span>
+              <Building2 className="h-4 w-4 text-amber-600" />
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-black text-amber-700">
+              {formatCurrency(data?.generalExpensesTotal || 0)}
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1">
+              {data?.expensesCount || 0} expenses recorded in {monthLabel}
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* Teacher Salaries (Counted Separately) */}
         <Card className="border border-red-200/80 shadow-xs bg-gradient-to-br from-red-50/40 to-white relative overflow-hidden">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-bold text-red-600 uppercase tracking-wider flex items-center justify-between">
-              <span>Total Monthly Expenses</span>
-              <TrendingDown className="h-4 w-4 text-red-500" />
+              <span>Teacher Salaries</span>
+              <Users className="h-4 w-4 text-red-500" />
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black text-red-600">
-              {formatCurrency(data?.totalExpenses || 0)}
+              {formatCurrency(data?.salariesTotal || 0)}
             </div>
-            <div className="flex items-center gap-3 text-[11px] text-slate-500 mt-1">
-              <span>Salaries: <strong>{formatCurrency(data?.salariesTotal || 0)}</strong></span>
-              <span>•</span>
-              <span>General: <strong>{formatCurrency(data?.generalExpensesTotal || 0)}</strong></span>
-            </div>
+            <p className="text-[11px] text-slate-500 mt-1">
+              {data?.salariesCount || 0} salary disbursements in {monthLabel}
+            </p>
           </CardContent>
         </Card>
 
@@ -205,13 +220,13 @@ export default function LedgerPage() {
           className={`border shadow-xs relative overflow-hidden ${
             (data?.netRemaining || 0) >= 0
               ? 'border-blue-200/80 bg-gradient-to-br from-blue-50/40 to-white'
-              : 'border-amber-200/80 bg-gradient-to-br from-amber-50/40 to-white'
+              : 'border-rose-200/80 bg-gradient-to-br from-rose-50/40 to-white'
           }`}
         >
           <CardHeader className="pb-2">
             <CardTitle
               className={`text-xs font-bold uppercase tracking-wider flex items-center justify-between ${
-                (data?.netRemaining || 0) >= 0 ? 'text-blue-700' : 'text-amber-700'
+                (data?.netRemaining || 0) >= 0 ? 'text-blue-700' : 'text-rose-700'
               }`}
             >
               <span>Net Remaining (Surplus)</span>
@@ -221,15 +236,15 @@ export default function LedgerPage() {
           <CardContent>
             <div
               className={`text-2xl font-black ${
-                (data?.netRemaining || 0) >= 0 ? 'text-blue-700' : 'text-amber-700'
+                (data?.netRemaining || 0) >= 0 ? 'text-blue-700' : 'text-rose-700'
               }`}
             >
               {formatCurrency(data?.netRemaining || 0)}
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
               {(data?.netRemaining || 0) >= 0
-                ? 'Available for 55% / 45% partner distribution'
-                : 'Deficit incurred — zero partner surplus distributed'}
+                ? 'Divided into 55% / 45% distribution'
+                : 'Deficit incurred — zero partner surplus'}
             </p>
           </CardContent>
         </Card>

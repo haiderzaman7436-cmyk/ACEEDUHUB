@@ -8,8 +8,6 @@ service cloud.firestore {
     }
 
     // ── Users ─────────────────────────────────────────────────────────────────
-    // Any authenticated user can read/write their own profile.
-    // Admin can read all user profiles.
     match /users/{userId} {
       allow read, write: if isAuth();
     }
@@ -108,6 +106,21 @@ service cloud.firestore {
 
     // ── Report Cards ──────────────────────────────────────────────────────────
     match /reportCards/{docId} {
+      allow read, write: if isAuth();
+    }
+
+    // ── Ledger Payouts ────────────────────────────────────────────────────────
+    match /ledgerPayouts/{docId} {
+      allow read, write: if isAuth();
+    }
+
+    // ── Charity Records ───────────────────────────────────────────────────────
+    match /charityRecords/{docId} {
+      allow read, write: if isAuth();
+    }
+
+    // ── Global catch-all for authenticated staff ──────────────────────────────
+    match /{document=**} {
       allow read, write: if isAuth();
     }
   }

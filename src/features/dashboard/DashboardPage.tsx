@@ -176,7 +176,7 @@ export default function DashboardPage() {
             trend={{
               value: kpis.monthlyExpenses.trend,
               isPositive: false,
-              label: `salaries + ops (${monthLabel})`,
+              label: `operational expenses (${monthLabel})`,
             }}
             variant="red"
           />

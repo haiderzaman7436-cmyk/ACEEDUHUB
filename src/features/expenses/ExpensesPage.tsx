@@ -111,18 +111,19 @@ export default function ExpensesPage() {
   const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // Filter state
+  // Filter state — Default to current month for isolated monthly viewing
   const [showHistoryMode, setShowHistoryMode] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState('');
-  const [monthFilter, setMonthFilter] = useState(''); // '' = all months
+  const [monthFilter, setMonthFilter] = useState(() => getCurrentMonthLabel());
 
   // Split month filter for UI
   const [monthPart, yearPart] = (monthFilter || getCurrentMonthLabel()).split(' ');
 
-  const loadData = async () => {
+  const loadData = async (targetMonth?: string) => {
     setIsLoading(true);
     try {
-      const [exp, sum] = await Promise.all([getExpenses(), getExpenseSummary()]);
+      const activeMonth = targetMonth !== undefined ? targetMonth : monthFilter;
+      const [exp, sum] = await Promise.all([getExpenses(), getExpenseSummary(activeMonth)]);
       setExpenses(exp);
       setSummary(sum);
     } catch {
@@ -132,7 +133,7 @@ export default function ExpensesPage() {
     }
   };
 
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => { loadData(monthFilter); }, [monthFilter]);
 
   const openAdd = () => {
     setEditingExpense(null);
@@ -198,11 +199,28 @@ export default function ExpensesPage() {
     }
   };
 
-  // Filter logic — month filter uses full 2020-now list
+  // Filter logic — month filter strictly isolates the selected month
   const filtered = expenses.filter((e) => {
     const matchCat = !categoryFilter || e.category === categoryFilter;
-    const matchMonth = !monthFilter || e.month === monthFilter;
-    return matchCat && matchMonth;
+    if (!monthFilter) return matchCat;
+
+    const lowerFilter = monthFilter.toLowerCase().trim();
+    const parts = lowerFilter.split(/\s+/);
+    const mName = parts[0] || '';
+    const yName = parts[1] || '';
+
+    const eMonth = (e.month || '').toLowerCase().trim();
+    let monthMatches = false;
+    if (eMonth) {
+      monthMatches = eMonth === lowerFilter || (eMonth.includes(mName) && eMonth.includes(yName));
+    } else if (e.date) {
+      const d = new Date(e.date);
+      if (!isNaN(d.getTime())) {
+        const dMonth = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }).toLowerCase();
+        monthMatches = dMonth === lowerFilter || (dMonth.includes(mName) && dMonth.includes(yName));
+      }
+    }
+    return matchCat && monthMatches;
   });
 
   // History navigation helpers
@@ -301,33 +319,33 @@ export default function ExpensesPage() {
         }}
       />
 
-      {/* Summary KPI Cards */}
+      {/* Summary KPI Cards — Strictly Monthly-Based */}
       {hasRole(['admin', 'manager']) && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
             {
-              label: 'This Month',
+              label: monthFilter ? `${monthFilter} Total Expense` : 'Monthly Total Expense',
               value: formatCurrency(summary?.totalThisMonth || 0),
               icon: Calendar,
               color: 'bg-red-500/10 text-red-600',
             },
             {
-              label: 'This Year',
-              value: formatCurrency(summary?.totalThisYear || 0),
-              icon: TrendingDown,
-              color: 'bg-amber-500/10 text-amber-600',
-            },
-            {
-              label: 'Total Records',
-              value: String(expenses.length),
+              label: `Records in ${monthFilter || 'Month'}`,
+              value: String(filtered.length),
               icon: Tag,
               color: 'bg-indigo-500/10 text-indigo-600',
             },
             {
-              label: 'Categories Used',
+              label: 'Categories in Month',
               value: String(summary?.byCategory.length || 0),
               icon: DollarSign,
               color: 'bg-emerald-500/10 text-emerald-600',
+            },
+            {
+              label: 'Lifetime Total Expenses',
+              value: formatCurrency(summary?.totalLifetime || 0),
+              icon: TrendingDown,
+              color: 'bg-amber-500/10 text-amber-600',
             },
           ].map(({ label, value, icon: Icon, color }) => (
             <Card key={label} className="border-[hsl(var(--border))]/60 shadow-xs">
@@ -393,7 +411,7 @@ export default function ExpensesPage() {
               </div>
             </div>
             <div className="flex gap-2 items-center flex-wrap">
-              <Button size="sm" variant="outline" onClick={loadData} className="h-9 gap-1.5 text-xs">
+              <Button size="sm" variant="outline" onClick={() => loadData(monthFilter)} className="h-9 gap-1.5 text-xs">
                 <RefreshCw className="h-3.5 w-3.5" />
               </Button>
 
