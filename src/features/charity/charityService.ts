@@ -14,6 +14,7 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { logActivity } from '@/features/activity/activityService';
 
 export interface CharityRecord {
   id: string;
@@ -93,6 +94,13 @@ export async function addCharityRecord(
     updatedAt: serverTimestamp(),
   });
 
+  await logActivity(
+    'Added Student Charity Record',
+    'Charity',
+    `Recorded Rs ${record.amount.toLocaleString()} scholarship/charity for student ${record.studentName} (${record.className}, ${record.category || 'Support'}) by ${userName}`,
+    { entityId: newId, entityType: 'charityRecord', userId, userName }
+  );
+
   return record;
 }
 
@@ -110,8 +118,22 @@ export async function updateCharityRecord(
   }
 
   await updateDoc(doc(db, 'charityRecords', id), data);
+
+  await logActivity(
+    'Updated Student Charity Record',
+    'Charity',
+    `Updated charity record for student ${updates.studentName || id}`,
+    { entityId: id, entityType: 'charityRecord' }
+  );
 }
 
 export async function deleteCharityRecord(id: string): Promise<void> {
   await deleteDoc(doc(db, 'charityRecords', id));
+
+  await logActivity(
+    'Deleted Student Charity Record',
+    'Charity',
+    `Deleted student charity record ID ${id}`,
+    { entityId: id, entityType: 'charityRecord' }
+  );
 }

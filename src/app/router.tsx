@@ -27,6 +27,7 @@ const LedgerPage = lazy(() => import('@/features/ledger/LedgerPage'));
 const CharityPage = lazy(() => import('@/features/charity/CharityPage'));
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'));
 const ExpensesPage = lazy(() => import('@/features/expenses/ExpensesPage'));
+const ActivityLogsPage = lazy(() => import('@/features/activity/ActivityLogsPage'));
 
 // Loader placeholder
 const Loader = () => (
@@ -243,6 +244,16 @@ export const router = createBrowserRouter([
           <ProtectedRoute allowedRoles={['admin', 'manager', 'data_operator']}>
             <Suspense fallback={<Loader />}>
               <ExpensesPage />
+            </Suspense>
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'activity-logs',
+        element: (
+          <ProtectedRoute allowedRoles={['admin', 'manager']}>
+            <Suspense fallback={<Loader />}>
+              <ActivityLogsPage />
             </Suspense>
           </ProtectedRoute>
         ),

@@ -361,7 +361,13 @@ export default function DashboardPage() {
               <CardTitle className="text-base font-bold text-slate-800">Audit Trails &amp; Actions</CardTitle>
               <p className="text-xs text-slate-500">Latest system modifications logs</p>
             </div>
-            <Activity className="h-4.5 w-4.5 text-slate-400" />
+            <button
+              onClick={() => navigate('/activity-logs')}
+              className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer"
+            >
+              <Activity className="h-4 w-4" />
+              View Full Log &rarr;
+            </button>
           </CardHeader>
           <CardContent className="space-y-4 max-h-64 overflow-y-auto pt-4">
             {recentActivities.length === 0 ? (

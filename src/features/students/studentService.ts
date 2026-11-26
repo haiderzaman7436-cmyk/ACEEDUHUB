@@ -217,21 +217,8 @@ export async function promoteStudents(
 
 // ── Activity Log Helper ───────────────────────────────────────────────────────
 
-async function logActivity(userId: string, action: string, details: string) {
-  const logId = 'log-' + Math.random().toString(36).substring(2, 9);
-  const log = {
-    id: logId,
-    userId,
-    userName: 'System',
-    action,
-    module: 'Students',
-    details,
-    timestamp: serverTimestamp(),
-  };
+import { logActivity as recordCentralLog } from '@/features/activity/activityService';
 
-  try {
-    await setDoc(doc(db, 'activityLogs', logId), log);
-  } catch {
-    // non-critical
-  }
+async function logActivity(userId: string, action: string, details: string) {
+  await recordCentralLog(action, 'Students', details, { userId });
 }

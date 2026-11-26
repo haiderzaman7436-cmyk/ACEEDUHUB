@@ -10,6 +10,7 @@ import { db } from '@/lib/firebase';
 import type { Fee, Invoice, FeeTemplate, Student } from '@/types';
 import { generateReceiptNumber } from '@/lib/utils';
 import { getNextInvoiceNumber, reserveInvoiceNumbers } from '@/lib/counterService';
+import { logActivity } from '@/features/activity/activityService';
 
 // ── Active / Billable Student Guard ──────────────────────────────────────────
 
@@ -988,6 +989,13 @@ export async function recordPayment(
     updatedAt: serverTimestamp(),
   });
 
+  await logActivity(
+    'Recorded Fee Payment',
+    'Fees',
+    `Collected Rs ${amountToApplyToCurrent.toLocaleString()} for fee receipt ${receipt} (${existing.studentName || 'Student'}, Class: ${existing.className}) via ${paymentData.method} by ${paymentData.collectorName || 'Staff'}`,
+    { entityId: feeId, entityType: 'fee', userId: paymentData.collectorId, userName: paymentData.collectorName }
+  );
+
   // Update linked invoice
   if (existing.invoiceId) {
     try {
@@ -1174,6 +1182,13 @@ export async function payInvoice(
     updatedAt: serverTimestamp(),
   });
 
+  await logActivity(
+    'Recorded Invoice Payment',
+    'Invoices',
+    `Collected Rs ${amountToApplyToCurrent.toLocaleString()} for invoice ${inv.invoiceNumber} (${inv.studentName || 'Student'}, Total: Rs ${inv.grandTotal}) via ${paymentData.method} by ${paymentData.collectorName || 'Staff'}`,
+    { entityId: invoiceId, entityType: 'invoice', userId: paymentData.collectorId, userName: paymentData.collectorName }
+  );
+
   // If fully paid, create inventory sales for any linked inventory items
   if (isFullyPaid) {
     for (const item of inv.items) {
@@ -1314,6 +1329,13 @@ export async function updateInvoicePayment(
     }
   }
 
+  await logActivity(
+    'Updated Invoice Payment',
+    'Invoices',
+    `Updated payment of Rs ${clampedPaid.toLocaleString()} for invoice ${inv.invoiceNumber} (${inv.studentName || 'Student'}, Status: ${newStatus}) by ${paymentData.collectorName || 'Staff'}`,
+    { entityId: invoiceId, entityType: 'invoice', userId: paymentData.collectorId, userName: paymentData.collectorName }
+  );
+
   return {
     ...inv,
     paidAmount: clampedPaid,
@@ -1360,6 +1382,13 @@ export async function deleteInvoicePayment(invoiceId: string): Promise<Invoice> 
       console.warn('deleteInvoicePayment linked fee reset error:', err);
     }
   }
+
+  await logActivity(
+    'Deleted Invoice Payment',
+    'Invoices',
+    `Removed payment of Rs ${(inv.paidAmount || 0).toLocaleString()} for invoice ${inv.invoiceNumber} (${inv.studentName || 'Student'}). Invoice reset to unpaid.`,
+    { entityId: invoiceId, entityType: 'invoice' }
+  );
 
   const nextStatus = parseInvoiceStatus({ ...inv, status: 'sent', paidAmount: 0 }) as Invoice['status'];
   return {

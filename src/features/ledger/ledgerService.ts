@@ -18,6 +18,7 @@ import { db } from '@/lib/firebase';
 import { getInvoicesByMonth, getFeesByMonth } from '@/features/fees/feeService';
 import { getExpensesByMonth } from '@/features/expenses/expenseService';
 import type { Invoice, Expense, SalaryPayment } from '@/types';
+import { logActivity } from '@/features/activity/activityService';
 
 export type PartnerShareType = 'partner_55' | 'partner_45';
 
@@ -121,6 +122,13 @@ export async function addLedgerPayout(
     updatedAt: serverTimestamp(),
   });
 
+  await logActivity(
+    'Recorded Partner Payout',
+    'Ledger',
+    `Recorded withdrawal/payout of Rs ${record.amount.toLocaleString()} for ${record.partnerName} (${record.month}) via ${record.paymentMethod} by ${userName}`,
+    { entityId: newId, entityType: 'ledgerPayout', userId, userName }
+  );
+
   return record;
 }
 
@@ -132,10 +140,24 @@ export async function updateLedgerPayout(
     ...updates,
     updatedAt: serverTimestamp(),
   });
+
+  await logActivity(
+    'Updated Partner Payout',
+    'Ledger',
+    `Updated partner payout record ${id}`,
+    { entityId: id, entityType: 'ledgerPayout' }
+  );
 }
 
 export async function deleteLedgerPayout(id: string): Promise<void> {
   await deleteDoc(doc(db, 'ledgerPayouts', id));
+
+  await logActivity(
+    'Deleted Partner Payout',
+    'Ledger',
+    `Deleted partner payout record ${id}`,
+    { entityId: id, entityType: 'ledgerPayout' }
+  );
 }
 
 // ── Fetch & Compute Monthly Ledger Summary ───────────────────────────────────

@@ -97,23 +97,10 @@ export async function deleteSalaryPayment(paymentId: string, userId: string): Pr
 
 // ── Activity Log Helper ──────────────────────────────────────────────────────
 
-async function logActivity(userId: string, action: string, details: string) {
-  const logId = 'log-' + Math.random().toString(36).substring(2, 9);
-  const log = {
-    id: logId,
-    userId,
-    userName: 'Authorized User',
-    action,
-    module: 'Finance',
-    details,
-    timestamp: serverTimestamp(),
-  };
+import { logActivity as recordCentralLog } from '@/features/activity/activityService';
 
-  try {
-    await setDoc(doc(db, 'activityLogs', logId), log);
-  } catch {
-    // non-critical
-  }
+async function logActivity(userId: string, action: string, details: string) {
+  await recordCentralLog(action, 'Salaries', details, { userId });
 }
 
 function formatCurrency(amount: number) {

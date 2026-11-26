@@ -9,6 +9,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Expense } from '@/types';
+import { logActivity } from '@/features/activity/activityService';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -97,6 +98,13 @@ export async function addExpense(
     updatedAt: serverTimestamp(),
   });
 
+  await logActivity(
+    'Added Expense',
+    'Expenses',
+    `Added ${expense.category} expense: "${expense.description}" for Rs ${expense.amount.toLocaleString()} (Date: ${expense.date})`,
+    { entityId: newId, entityType: 'expense', userId: creatorId }
+  );
+
   return expense;
 }
 
@@ -109,10 +117,24 @@ export async function updateExpense(
     ...(data.date ? { month: getMonthLabel(data.date) } : {}),
     updatedAt: serverTimestamp(),
   });
+
+  await logActivity(
+    'Updated Expense',
+    'Expenses',
+    `Updated expense: "${data.description || id}" (Rs ${data.amount || ''})`,
+    { entityId: id, entityType: 'expense' }
+  );
 }
 
 export async function deleteExpense(id: string): Promise<void> {
   await deleteDoc(doc(db, 'expenses', id));
+
+  await logActivity(
+    'Deleted Expense',
+    'Expenses',
+    `Deleted expense record ID: ${id}`,
+    { entityId: id, entityType: 'expense' }
+  );
 }
 
 // ── Summary helpers ───────────────────────────────────────────────────────────

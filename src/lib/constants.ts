@@ -163,6 +163,12 @@ export const NAV_ITEMS: NavItem[] = [
     roles: ['admin', 'manager'],
   },
   {
+    title: 'Activity Logs',
+    href: '/activity-logs',
+    icon: 'Activity',
+    roles: ['admin', 'manager'],
+  },
+  {
     title: 'Settings',
     href: '/settings',
     icon: 'Settings',

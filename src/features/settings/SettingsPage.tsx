@@ -170,10 +170,20 @@ export default function SettingsPage() {
               path="activity-logs"
               element={
                 <div className="space-y-4">
-                  <h3 className="text-base font-bold text-slate-800">Audit Logs View</h3>
-                  <p className="text-sm text-slate-500 leading-relaxed">
-                    Observe active sessions, registrations changes, and financial collections tracking in real time.
-                  </p>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-base font-bold text-slate-800">System Activity &amp; Audit Logs</h3>
+                      <p className="text-sm text-slate-500 leading-relaxed">
+                        Track all student enrollments, fee collections, expense modifications, and staff actions in real time.
+                      </p>
+                    </div>
+                    <Link
+                      to="/activity-logs"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-xs"
+                    >
+                      Open Full Audit Log &rarr;
+                    </Link>
+                  </div>
                 </div>
               }
             />
