@@ -72,16 +72,17 @@ export default function ActivityLogsPage() {
 
   // Extract unique users
   const uniqueUsers = useMemo(() => {
-    const map = new Map<string, { email: string; name: string }>();
+    const map = new Map<string, { username: string; email: string }>();
     logs.forEach((l) => {
-      const key = l.userEmail || l.userName || l.userId;
+      const uname = l.username || (l.userEmail ? l.userEmail.split('@')[0] : l.userName);
+      const key = l.userEmail || uname || l.userId;
       if (key && !map.has(key)) {
-        map.set(key, { email: l.userEmail || '', name: l.userName });
+        map.set(key, { username: uname, email: l.userEmail || '' });
       }
     });
     return Array.from(map.entries()).map(([key, val]) => ({
       key,
-      label: val.email ? `${val.name} (${val.email})` : val.name,
+      label: val.email ? `@${val.username} (${val.email})` : `@${val.username}`,
     }));
   }, [logs]);
 
@@ -108,6 +109,7 @@ export default function ActivityLogsPage() {
       if (selectedUser) {
         const uMatch =
           log.userEmail?.toLowerCase() === selectedUser.toLowerCase() ||
+          log.username?.toLowerCase() === selectedUser.toLowerCase() ||
           log.userName?.toLowerCase() === selectedUser.toLowerCase() ||
           log.userId === selectedUser;
         if (!uMatch) return false;
@@ -118,7 +120,10 @@ export default function ActivityLogsPage() {
         const q = searchQuery.toLowerCase();
         const matchesAction = log.action.toLowerCase().includes(q);
         const matchesDetails = log.details.toLowerCase().includes(q);
-        const matchesUser = log.userName.toLowerCase().includes(q) || (log.userEmail || '').toLowerCase().includes(q);
+        const matchesUser =
+          (log.username || '').toLowerCase().includes(q) ||
+          log.userName.toLowerCase().includes(q) ||
+          (log.userEmail || '').toLowerCase().includes(q);
         const matchesMod = log.module.toLowerCase().includes(q);
         if (!matchesAction && !matchesDetails && !matchesUser && !matchesMod) {
           return false;
@@ -134,7 +139,7 @@ export default function ActivityLogsPage() {
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const todayCount = logs.filter((l) => l.timestamp.getTime() >= todayStart).length;
-    const userCount = new Set(logs.map((l) => l.userEmail || l.userName)).size;
+    const userCount = new Set(logs.map((l) => l.username || l.userEmail || l.userName)).size;
 
     // Most active module
     const modCounts: Record<string, number> = {};
@@ -201,13 +206,13 @@ export default function ActivityLogsPage() {
         <Card className="border border-indigo-200/80 shadow-xs bg-gradient-to-br from-indigo-50/40 to-white">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-bold text-indigo-700 uppercase tracking-wider flex items-center justify-between">
-              <span>Active Persons</span>
+              <span>Active Usernames</span>
               <Users className="h-4 w-4 text-indigo-600" />
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black text-indigo-700">{stats.users}</div>
-            <p className="text-[11px] text-slate-500 mt-1">Distinct users recorded in history</p>
+            <p className="text-[11px] text-slate-500 mt-1">Distinct accounts recorded in history</p>
           </CardContent>
         </Card>
 
@@ -233,7 +238,7 @@ export default function ActivityLogsPage() {
             <div className="relative w-full md:w-80">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
               <Input
-                placeholder="Search action, person, details..."
+                placeholder="Search action, username, details..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9 h-10 border-slate-200 text-xs rounded-xl"
@@ -269,7 +274,7 @@ export default function ActivityLogsPage() {
                 onChange={(e) => setSelectedUser(e.target.value)}
                 className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 max-w-[200px] truncate cursor-pointer"
               >
-                <option value="">All Persons</option>
+                <option value="">All Usernames</option>
                 {uniqueUsers.map((u) => (
                   <option key={u.key} value={u.key}>
                     {u.label}
@@ -331,7 +336,7 @@ export default function ActivityLogsPage() {
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[11px]">
                     <th className="py-3 px-4 whitespace-nowrap">Date &amp; Time</th>
-                    <th className="py-3 px-4">Person / User</th>
+                    <th className="py-3 px-4">Username</th>
                     <th className="py-3 px-4">Module</th>
                     <th className="py-3 px-4">Action Performed</th>
                     <th className="py-3 px-4 min-w-[280px]">Details</th>
@@ -341,7 +346,8 @@ export default function ActivityLogsPage() {
                   {filteredLogs.map((log) => {
                     const relativeTime = getRelativeTimeString(log.timestamp);
                     const formattedDateTime = formatFullDateTime(log.timestamp);
-                    const initials = getInitials(log.userName || log.userEmail || 'U');
+                    const activeUsername = log.username || (log.userEmail ? log.userEmail.split('@')[0] : log.userName);
+                    const initials = getInitials(activeUsername);
 
                     return (
                       <tr
@@ -358,17 +364,17 @@ export default function ActivityLogsPage() {
                           </div>
                         </td>
 
-                        {/* User / Person */}
+                        {/* Username */}
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <div className="flex items-center gap-2.5">
-                            <div className="h-8 w-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs">
+                            <div className="h-8 w-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs font-mono">
                               {initials}
                             </div>
                             <div>
-                              <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                                {log.userName}
+                              <div className="font-bold text-slate-900 font-mono flex items-center gap-1.5">
+                                <span className="text-blue-700">@{activeUsername}</span>
                                 {log.userRole && (
-                                  <span className="inline-block px-1.5 py-0.2 rounded text-[9px] font-semibold bg-slate-100 text-slate-600 uppercase">
+                                  <span className="inline-block px-1.5 py-0.2 rounded text-[9px] font-semibold bg-slate-100 text-slate-600 uppercase font-sans">
                                     {log.userRole}
                                   </span>
                                 )}
@@ -432,8 +438,10 @@ export default function ActivityLogsPage() {
             <CardContent className="p-5 space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
                 <div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Performed By</span>
-                  <p className="font-bold text-slate-800 mt-0.5">{selectedLog.userName}</p>
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Username</span>
+                  <p className="font-bold text-blue-700 font-mono mt-0.5">
+                    @{selectedLog.username || (selectedLog.userEmail ? selectedLog.userEmail.split('@')[0] : selectedLog.userName)}
+                  </p>
                   <p className="text-[10px] text-slate-500 font-mono">{selectedLog.userEmail || '—'}</p>
                 </div>
                 <div>

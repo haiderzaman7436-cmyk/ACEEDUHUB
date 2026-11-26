@@ -77,13 +77,22 @@ export async function logActivity(
     const email = explicitUserEmail || currentUser?.email || '';
     const userId = explicitUserId || currentUser?.uid || 'system';
 
-    // Derive readable user name
-    let userName = explicitUserName || currentUser?.displayName;
-    if (!userName && email) {
-      const prefix = email.split('@')[0];
-      userName = prefix.charAt(0).toUpperCase() + prefix.slice(1);
+    // Derive clean username (e.g. "drace369" from drace369@gmail.com, or "admin", or displayName)
+    let username = '';
+    if (email && email.includes('@')) {
+      username = email.split('@')[0];
+    } else if (explicitUserName && !['System', 'Staff User', 'Authorized User'].includes(explicitUserName)) {
+      username = explicitUserName;
+    } else if (currentUser?.displayName) {
+      username = currentUser.displayName;
+    } else if (userId && userId !== 'system') {
+      username = userId;
+    } else {
+      username = 'admin';
     }
-    if (!userName) userName = 'Staff User';
+
+    // Display name
+    let userName = explicitUserName || currentUser?.displayName || username;
 
     const logId = 'act-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7);
 
@@ -91,6 +100,7 @@ export async function logActivity(
       id: logId,
       userId,
       userName,
+      username,
       userEmail: email,
       userRole: explicitUserRole || (email.includes('admin') ? 'admin' : email ? 'manager' : 'staff'),
       action,
@@ -109,11 +119,29 @@ export async function logActivity(
 }
 
 /**
- * Fetch all activity logs sorted by most recent first.
+ * Fetch all activity logs sorted by most recent first, with resolved usernames.
  */
 export async function getActivityLogs(maxResults = 300): Promise<ActivityLog[]> {
   const coll = collection(db, 'activityLogs');
   let snapshot;
+
+  // Pre-load user map to resolve usernames for older records
+  const userMap = new Map<string, { email: string; displayName: string; username: string }>();
+  try {
+    const usersSnap = await getDocs(collection(db, 'users'));
+    usersSnap.forEach((uDoc) => {
+      const uData = uDoc.data();
+      const uEmail = (uData.email || '').trim().toLowerCase();
+      const uName = uData.displayName || '';
+      const uUname = uEmail ? uEmail.split('@')[0] : uName;
+      userMap.set(uDoc.id, { email: uEmail, displayName: uName, username: uUname });
+      if (uEmail) {
+        userMap.set(uEmail, { email: uEmail, displayName: uName, username: uUname });
+      }
+    });
+  } catch {
+    // Non-critical fallback
+  }
 
   try {
     const q = query(coll, orderBy('timestamp', 'desc'), limit(maxResults));
@@ -126,11 +154,35 @@ export async function getActivityLogs(maxResults = 300): Promise<ActivityLog[]> 
   const logs: ActivityLog[] = [];
   snapshot.forEach((d) => {
     const data = d.data();
+    const rawUserId = data.userId || 'system';
+    const rawEmail = (data.userEmail || '').trim().toLowerCase();
+
+    const matchedUser = userMap.get(rawUserId) || (rawEmail ? userMap.get(rawEmail) : undefined);
+
+    let resolvedUsername = data.username;
+    if (!resolvedUsername || resolvedUsername === 'System' || resolvedUsername === 'Staff User' || resolvedUsername === 'Authorized User') {
+      if (rawEmail) {
+        resolvedUsername = rawEmail.split('@')[0];
+      } else if (matchedUser?.username) {
+        resolvedUsername = matchedUser.username;
+      } else if (data.userName && !['System', 'Staff User', 'Authorized User'].includes(data.userName)) {
+        resolvedUsername = data.userName;
+      } else if (rawUserId !== 'system') {
+        resolvedUsername = rawUserId;
+      } else {
+        resolvedUsername = 'admin';
+      }
+    }
+
+    const resolvedEmail = data.userEmail || matchedUser?.email || '';
+    const resolvedName = data.userName || matchedUser?.displayName || resolvedUsername;
+
     logs.push({
       id: data.id || d.id,
-      userId: data.userId || 'system',
-      userName: data.userName || 'Staff User',
-      userEmail: data.userEmail || '',
+      userId: rawUserId,
+      userName: resolvedName,
+      username: resolvedUsername,
+      userEmail: resolvedEmail,
       userRole: data.userRole || '',
       action: data.action || 'Unknown Action',
       module: data.module || 'System',

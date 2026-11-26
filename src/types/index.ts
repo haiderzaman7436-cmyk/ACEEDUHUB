@@ -438,6 +438,7 @@ export interface ActivityLog {
   id: string;
   userId: string;
   userName: string;
+  username?: string;
   userEmail?: string;
   userRole?: string;
   action: string;
