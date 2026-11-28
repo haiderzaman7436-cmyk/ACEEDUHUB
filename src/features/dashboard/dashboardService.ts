@@ -18,6 +18,12 @@ export interface DashboardData {
     netMargin: { value: number; trend: number; isPositive: boolean };
     boardRegistrations: { value: number; trend: number; isPositive: boolean };
   };
+  meta: {
+    schoolStudents: number;
+    academyStudents: number;
+    paidFeesCount: number;
+    expensesCount: number;
+  };
   enrollmentChart: { month: string; students: number }[];
   attendanceChart: { day: string; present: number; absent: number }[];
   revenueChart: { name: string; value: number }[];
@@ -48,20 +54,26 @@ export async function fetchDashboardData(
     const gradeRegsColl = collection(db, 'gradeRegistrations');
     const expensesColl = collection(db, 'expenses');
 
-    // Aggregate counts
-    const [studentsSnap, teachersSnap, gradeRegsSnap] = await Promise.all([
-      getCountFromServer(query(studentsColl, where('status', '==', 'active'))),
+    // Aggregate counts (single-field queries only — no composite Firestore indexes required)
+    const [activeStudentsSnap, teachersSnap, gradeRegsSnap] = await Promise.all([
+      getDocs(query(studentsColl, where('status', '==', 'active'))),
       getCountFromServer(query(teachersColl, where('status', '==', 'active'))),
       getCountFromServer(gradeRegsColl),
     ]);
 
-    const totalStudents = studentsSnap.data().count;
+    const totalStudents = activeStudentsSnap.size;
+    let academyStudents = 0;
+    activeStudentsSnap.forEach((doc) => {
+      if (doc.data().category === 'academy') academyStudents += 1;
+    });
+    const schoolStudents = Math.max(0, totalStudents - academyStudents);
     const activeTeachers = teachersSnap.data().count;
     const boardRegs = gradeRegsSnap.data().count;
 
     // 2. Fetch fees strictly for the selected month (monthly base, NOT cumulative)
     const feesSnap = await getDocs(feesColl);
     let monthlyRevenue = 0;
+    let paidFeesCount = 0;
     const revenueMap: Record<string, number> = {
       'Tuition': 0,
       'Admission': 0,
@@ -97,6 +109,7 @@ export async function fetchDashboardData(
 
       if (belongsToMonth) {
         monthlyRevenue += paid;
+        paidFeesCount += 1;
         const type = data.feeType || 'other';
         if (type === 'tuition') revenueMap['Tuition'] += paid;
         else if (type === 'admission') revenueMap['Admission'] += paid;
@@ -115,11 +128,13 @@ export async function fetchDashboardData(
     const expensesSnap = await getDocs(expensesColl);
 
     let generalExpenses = 0;
+    let expensesCount = 0;
     expensesSnap.forEach((doc) => {
       const data = doc.data();
       const expMonth = (data.month || '').toLowerCase();
       if (expMonth.includes(targetMonthLower) && expMonth.includes(targetYearStr)) {
         generalExpenses += Number(data.amount) || 0;
+        expensesCount += 1;
       } else if (!expMonth && data.date) {
         const d = new Date(data.date);
         if (
@@ -128,6 +143,7 @@ export async function fetchDashboardData(
           d.getFullYear() === year
         ) {
           generalExpenses += Number(data.amount) || 0;
+          expensesCount += 1;
         }
       }
     });
@@ -135,30 +151,40 @@ export async function fetchDashboardData(
     const totalMonthlyExpenses = generalExpenses;
     const netMargin = monthlyRevenue - totalMonthlyExpenses;
 
-    // 4. Monthly admissions trend (Strictly monthly, non-cumulative)
+    // 4. Monthly admissions trend (Strictly monthly, non-cumulative, scoped to selectedYear)
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const currentMonthIdx = new Date().getMonth();
-    const activeMonths = months.slice(0, currentMonthIdx + 1);
+    const currentYear = now.getFullYear();
+    const currentMonthIdx = now.getMonth();
+    const activeMonths =
+      year < currentYear
+        ? months
+        : year === currentYear
+          ? months.slice(0, currentMonthIdx + 1)
+          : [];
 
     const enrollmentCounts: Record<string, number> = {};
     activeMonths.forEach((m) => {
       enrollmentCounts[m] = 0;
     });
 
-    const studentDocs = await getDocs(
-      query(studentsColl, where('admissionDate', '>=', `${year}-01-01`))
-    );
-    studentDocs.forEach((doc) => {
-      const data = doc.data();
-      const admDateStr = data.admissionDate; // YYYY-MM-DD
-      if (admDateStr) {
-        const date = new Date(admDateStr);
-        const mName = months[date.getMonth()];
-        if (enrollmentCounts[mName] !== undefined) {
-          enrollmentCounts[mName] += 1;
+    if (activeMonths.length > 0) {
+      const studentDocs = await getDocs(
+        query(studentsColl, where('admissionDate', '>=', `${year}-01-01`))
+      );
+      studentDocs.forEach((doc) => {
+        const data = doc.data();
+        const admDateStr = data.admissionDate; // YYYY-MM-DD
+        if (admDateStr) {
+          const date = new Date(admDateStr);
+          if (!isNaN(date.getTime()) && date.getFullYear() === year) {
+            const mName = months[date.getMonth()];
+            if (enrollmentCounts[mName] !== undefined) {
+              enrollmentCounts[mName] += 1;
+            }
+          }
         }
-      }
-    });
+      });
+    }
 
     // STRICTLY MONTHLY admissions (not cumulative!)
     const enrollmentChart = activeMonths.map((m) => ({
@@ -166,26 +192,29 @@ export async function fetchDashboardData(
       students: enrollmentCounts[m] || 0,
     }));
 
-    // 5. Fetch recent activities
-    const logsQuery = query(
-      collection(db, 'activityLogs'),
-      orderBy('timestamp', 'desc'),
-      limit(5)
-    );
-    const logsSnap = await getDocs(logsQuery);
+    // 5. Fetch recent activities (with resilient fallback)
     const recentActivities: ActivityLog[] = [];
-    logsSnap.forEach((doc) => {
-      const data = doc.data();
-      recentActivities.push({
-        id: doc.id,
-        userId: data.userId || 'system',
-        userName: data.userName || 'System User',
-        action: data.action || 'Performed action',
-        module: data.module || 'Dashboard',
-        details: data.details || '',
-        timestamp: data.timestamp?.toDate() || new Date(),
+    try {
+      const logsSnap = await getDocs(
+        query(collection(db, 'activityLogs'), orderBy('timestamp', 'desc'), limit(6))
+      );
+      logsSnap.forEach((doc) => {
+        const data = doc.data();
+        recentActivities.push({
+          id: doc.id,
+          userId: data.userId || 'system',
+          userName: data.userName || 'System User',
+          username: data.username,
+          userEmail: data.userEmail,
+          action: data.action || 'Performed action',
+          module: data.module || 'Dashboard',
+          details: data.details || '',
+          timestamp: data.timestamp?.toDate ? data.timestamp.toDate() : new Date(data.timestamp || Date.now()),
+        });
       });
-    });
+    } catch {
+      // Non-critical if activityLogs cannot be sorted yet
+    }
 
     // Weekly attendance
     const attendanceChart = [
@@ -207,6 +236,12 @@ export async function fetchDashboardData(
         monthlyExpenses: { value: totalMonthlyExpenses, trend: 0, isPositive: false },
         netMargin: { value: netMargin, trend: 0, isPositive: netMargin >= 0 },
         boardRegistrations: { value: boardRegs, trend: 0, isPositive: true },
+      },
+      meta: {
+        schoolStudents,
+        academyStudents,
+        paidFeesCount,
+        expensesCount,
       },
       enrollmentChart,
       attendanceChart,
