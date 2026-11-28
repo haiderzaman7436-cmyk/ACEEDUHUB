@@ -413,7 +413,7 @@ export default function TeachersPage() {
       {/* Pay / Edit Salary Modal */}
       {isSalaryModalOpen && salaryTeacher && createPortal(
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => { setIsSalaryModalOpen(false); setEditingSalaryPayment(null); }} />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
           <Card className="relative w-full max-w-md z-10 animate-scale-in shadow-2xl border-slate-200">
             <div className="p-6 border-b border-slate-100 flex items-center justify-between">
               <div>
@@ -535,7 +535,7 @@ export default function TeachersPage() {
       {/* Salary History Modal */}
       {isHistoryModalOpen && historyTeacher && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setIsHistoryModalOpen(false)} />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
           <Card className="relative w-full max-w-3xl z-10 animate-scale-in shadow-2xl border-slate-200 overflow-hidden max-h-[85vh] flex flex-col">
             <div className="p-6 border-b border-slate-100 flex items-center justify-between">
               <div>

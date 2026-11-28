@@ -56,7 +56,7 @@ export function StudentProfileModal({ student, onClose }: StudentProfileModalPro
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" />
       
       <Card className="relative w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-scale-in shadow-2xl border-0">
         <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-r from-indigo-500 to-purple-600 z-0"></div>

@@ -461,7 +461,7 @@ export default function StudentsPage() {
       {/* ── Class Promotion Modal ──────────────────────────────────────── */}
       {isPromoteOpen && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setIsPromoteOpen(false)} />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
           <Card className="relative w-full max-w-lg z-10 animate-scale-in shadow-2xl border-indigo-200">
             <div className="p-5 border-b border-indigo-100 flex items-center justify-between bg-gradient-to-r from-indigo-50 to-purple-50">
               <div className="flex items-center gap-3">

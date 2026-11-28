@@ -94,7 +94,7 @@ export function LoginHistoryModal({ onClose }: LoginHistoryModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
       <Card className="relative w-full max-w-3xl max-h-[85vh] flex flex-col z-10 animate-scale-in shadow-2xl border-slate-200">
         <div className="p-6 border-b border-slate-100 flex items-center justify-between shrink-0">
           <div>

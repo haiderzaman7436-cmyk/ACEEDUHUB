@@ -49,7 +49,7 @@ export function ResultCard({ data, onClose, gradingType = 'relative' }: ResultCa
 
   const modalContent = (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 print:p-0 print:static print:z-auto">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm print:hidden" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm print:hidden" />
       
       <div className="relative w-full max-w-4xl max-h-[95vh] flex flex-col z-10 bg-slate-100 rounded-2xl shadow-2xl overflow-hidden print:shadow-none print:bg-white print:max-h-none print:overflow-visible print:w-full print:rounded-none">
         

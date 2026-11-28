@@ -158,7 +158,6 @@ export function StudentForm({
       {/* Overlay */}
       <div
         className="absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity animate-fade-in"
-        onClick={onClose}
       />
 
       {/* Drawer Box */}

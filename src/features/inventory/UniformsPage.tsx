@@ -296,7 +296,7 @@ export default function UniformsPage() {
 
       {isFormOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-xs" onClick={() => setIsFormOpen(false)} />
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-xs" />
           <Card className="relative w-full max-w-lg z-10 animate-scale-in">
             <CardHeader className="p-0 px-6 pt-6 pb-4 flex flex-row items-center justify-between border-b border-[hsl(var(--border))]/50">
               <CardTitle className="text-base font-bold">

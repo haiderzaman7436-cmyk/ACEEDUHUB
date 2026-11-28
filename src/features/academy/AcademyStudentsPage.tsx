@@ -853,7 +853,7 @@ export default function AcademyStudentsPage() {
       {/* Edit Academy Payment Modal */}
       {editPayTarget && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setEditPayTarget(null)} />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
           <Card className="relative w-full max-w-md z-10 animate-scale-in shadow-2xl border-slate-200">
             <div className="p-6 border-b border-slate-100 flex items-center justify-between">
               <div>

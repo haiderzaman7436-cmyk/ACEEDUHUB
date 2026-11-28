@@ -32,7 +32,6 @@ export function ConfirmDialog({
       {/* Overlay */}
       <div
         className="absolute inset-0 bg-black/60 backdrop-blur-xs transition-opacity animate-fade-in"
-        onClick={isLoading ? undefined : onClose}
       />
 
       {/* Dialog box */}

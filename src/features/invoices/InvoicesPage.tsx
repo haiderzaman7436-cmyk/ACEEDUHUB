@@ -700,7 +700,7 @@ export default function InvoicesPage() {
       {/* Pay Invoice Modal */}
       {isPayOpen && payInvTarget && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setIsPayOpen(false)} />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
           <Card className="relative w-full max-w-md z-10 animate-scale-in shadow-2xl border-slate-200">
             <div className="p-6 border-b border-slate-100 flex items-center justify-between">
               <div>
@@ -789,7 +789,7 @@ export default function InvoicesPage() {
       {/* Edit Payment Modal */}
       {isEditPayOpen && editPayTarget && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setIsEditPayOpen(false)} />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
           <Card className="relative w-full max-w-md z-10 animate-scale-in shadow-2xl border-slate-200">
             <div className="p-6 border-b border-slate-100 flex items-center justify-between">
               <div>
@@ -919,7 +919,6 @@ export default function InvoicesPage() {
           {/* Fixed full-screen backdrop */}
           <div
             className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"
-            onClick={() => setIsPreviewOpen(false)}
           />
           {/* Fixed modal card — toolbar never scrolls, body scrolls independently */}
           <div className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-10 pointer-events-none">

@@ -85,7 +85,7 @@ export function FullReportCard({ student, reportCard, onClose }: FullReportCardP
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
       <div className="relative w-full max-w-4xl max-h-[95vh] flex flex-col z-10 animate-scale-in bg-white rounded-2xl shadow-2xl overflow-hidden">
         {/* Toolbar */}
         <div className="flex items-center justify-between bg-blue-700 px-5 py-3">

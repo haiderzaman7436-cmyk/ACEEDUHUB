@@ -304,7 +304,7 @@ export function BankInvoicePrint({ invoice, student, arrears = 0, onClose }: Ban
   return createPortal(
     <>
       {/* Fixed full-screen backdrop */}
-      <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" />
 
       {/* Fixed modal card */}
       <div className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-10 pointer-events-none">

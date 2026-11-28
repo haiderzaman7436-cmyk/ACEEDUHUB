@@ -667,7 +667,7 @@ function UserManagementSettings() {
       {/* Add User Modal */}
       {isAddOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setIsAddOpen(false)} />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
           <Card className="relative w-full max-w-md z-10 shadow-2xl animate-scale-in">
             <div className="flex justify-between items-center p-5 border-b border-slate-100">
               <h3 className="font-bold text-slate-800">Add New User</h3>

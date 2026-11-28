@@ -630,7 +630,7 @@ export default function RegistrationsPage() {
       {/* ── Add Registration Modal ─────────────────────────────────────────── */}
       {isAddOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setIsAddOpen(false)} />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
           <Card className="relative w-full max-w-lg z-10 animate-scale-in shadow-2xl border-slate-200">
             <div className="p-6 border-b border-slate-100 flex items-center justify-between">
               <div>
@@ -722,7 +722,7 @@ export default function RegistrationsPage() {
       {/* ── Registration Card Modal ───────────────────────────────────────── */}
       {isCardOpen && cardTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setIsCardOpen(false)} />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
           <Card className="relative w-full max-w-md z-10 animate-scale-in shadow-2xl border-slate-200 overflow-hidden">
             {/* Card Header */}
             <div className="bg-gradient-to-r from-blue-700 to-indigo-700 p-6 text-white">
@@ -731,7 +731,16 @@ export default function RegistrationsPage() {
                   <div className="text-xs text-blue-200 font-semibold uppercase tracking-wide">ACE Educational Hub</div>
                   <div className="text-lg font-black mt-1">Grade {cardTarget.gradeLevel} Registration Card</div>
                 </div>
-                <GraduationCap className="h-10 w-10 text-white/40" />
+                <div className="flex items-start gap-2">
+                  <GraduationCap className="h-10 w-10 text-white/40" />
+                  <button
+                    onClick={() => setIsCardOpen(false)}
+                    className="rounded-lg p-1 text-white/70 hover:bg-white/10 hover:text-white transition-colors"
+                    title="Close"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
               </div>
               <div className="text-sm text-blue-100">Academic Year 2026–27</div>
             </div>
@@ -796,7 +805,7 @@ export default function RegistrationsPage() {
       {/* ── Pay Fee Modal ─────────────────────────────────────────────────── */}
       {isPayOpen && payTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setIsPayOpen(false)} />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
           <Card className="relative w-full max-w-md z-10 animate-scale-in shadow-2xl border-slate-200">
             <div className="p-6 border-b border-slate-100 flex items-center justify-between">
               <div>
@@ -867,7 +876,7 @@ export default function RegistrationsPage() {
       {/* ── Bulk Fee Assignment Modal ──────────────────────────────────────── */}
       {isBulkFeeOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setIsBulkFeeOpen(false)} />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
           <Card className="relative w-full max-w-md z-10 animate-scale-in shadow-2xl border-slate-200">
             <div className="p-6 border-b border-slate-100 flex items-center justify-between">
               <div>
