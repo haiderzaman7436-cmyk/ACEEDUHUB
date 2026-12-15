@@ -118,6 +118,7 @@ export const NAV_ITEMS: NavItem[] = [
       { title: 'Stationery', href: '/inventory/stationery', icon: 'Pencil', roles: ['admin', 'manager', 'data_operator'] },
       { title: 'Uniforms', href: '/inventory/uniforms', icon: 'Shirt', roles: ['admin', 'manager', 'data_operator'] },
       { title: 'Books', href: '/inventory/books', icon: 'BookCopy', roles: ['admin', 'manager', 'data_operator'] },
+      { title: 'School Supplies', href: '/inventory/school-supplies', icon: 'Boxes', roles: ['admin', 'manager', 'data_operator'] },
     ],
   },
   {

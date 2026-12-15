@@ -18,6 +18,7 @@ const InventoryDashboardPage = lazy(() => import('@/features/inventory/Inventory
 const StationeryPage = lazy(() => import('@/features/inventory/StationeryPage'));
 const UniformsPage = lazy(() => import('@/features/inventory/UniformsPage'));
 const BooksPage = lazy(() => import('@/features/inventory/BooksPage'));
+const SchoolSuppliesPage = lazy(() => import('@/features/inventory/SchoolSuppliesPage'));
 
 const RegistrationsPage = lazy(() => import('@/features/registrations/RegistrationsPage'));
 const ExamsPage = lazy(() => import('@/features/exams/ExamsPage'));
@@ -173,6 +174,14 @@ export const router = createBrowserRouter([
         element: (
           <Suspense fallback={<Loader />}>
             <BooksPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'inventory/school-supplies',
+        element: (
+          <Suspense fallback={<Loader />}>
+            <SchoolSuppliesPage />
           </Suspense>
         ),
       },

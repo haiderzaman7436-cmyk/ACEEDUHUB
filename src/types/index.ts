@@ -653,3 +653,29 @@ export interface ExamSession {
   createdAt: Date;
   updatedAt: Date;
 }
+
+// ── School Supplies / General Stock ─────────────────────────────────────────
+
+export interface SchoolSupplyItem {
+  id: string;
+  name: string;
+  category?: string;
+  unit?: string;
+  availableQuantity: number;
+  notes?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface SchoolSupplyLog {
+  id: string;
+  itemId: string;
+  itemName: string;
+  type: 'add' | 'deduct';
+  quantity: number;
+  previousQuantity: number;
+  newQuantity: number;
+  reason: string;
+  performedBy: string;
+  createdAt: Date;
+}
